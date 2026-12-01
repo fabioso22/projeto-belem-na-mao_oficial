@@ -46,6 +46,10 @@ from views.theme import (
 )
 
 
+_CACHE_MAPA_LOGIN_RAW: Optional[Image.Image] = None
+_CACHE_MAPA_LOGIN_DECO: Dict[tuple, Image.Image] = {}
+
+
 def obter_caminho_imagem_login() -> Path:
     """Busca a foto de alta resolução de Belém para o painel de showcase."""
     diretorio_script = Path(__file__).resolve().parent
@@ -60,6 +64,83 @@ def obter_caminho_imagem_login() -> Path:
         if c.is_file():
             return c
     return pasta_assets / "login_showcase.jpg"
+
+
+def obter_caminho_mapa_login() -> Optional[Path]:
+    """Localiza a ilustração do Mapa de Belém com Pin Luminoso em assets."""
+    pasta_assets = Path(__file__).resolve().parent.parent / "assets"
+    for candidato in (
+        pasta_assets / "images" / "Mapa de Belém com Pin Luminoso.png",
+        pasta_assets / "Mapa de Belém com Pin Luminoso.png",
+    ):
+        if candidato.is_file():
+            return candidato
+    return None
+
+
+def _smoothstep(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _preparar_mapa_login_rgba(largura_alvo: int, modo: str = "dark") -> Optional[Image.Image]:
+    """
+    Recorta as bordas externas da ilustração do mapa e aplica máscara de desvanecimento
+    suave nas 4 laterais para integração orgânica ao degradê da tela de login.
+    """
+    global _CACHE_MAPA_LOGIN_RAW
+    largura_alvo = max(160, int(largura_alvo))
+    modo_norm = "light" if str(modo).lower() == "light" else "dark"
+    chave = (largura_alvo, modo_norm)
+    if chave in _CACHE_MAPA_LOGIN_DECO:
+        return _CACHE_MAPA_LOGIN_DECO[chave]
+
+    if _CACHE_MAPA_LOGIN_RAW is None:
+        caminho = obter_caminho_mapa_login()
+        if caminho is None:
+            return None
+        try:
+            with Image.open(caminho) as raw:
+                rgba = raw.convert("RGBA")
+            w, h = rgba.size
+            _CACHE_MAPA_LOGIN_RAW = rgba.crop(
+                (int(w * 0.25), int(h * 0.04), int(w * 0.88), int(h * 0.96))
+            )
+        except Exception:
+            return None
+
+    base = _CACHE_MAPA_LOGIN_RAW
+    altura_alvo = max(90, int(round(base.height * (largura_alvo / float(base.width)))))
+    img = base.resize((largura_alvo, altura_alvo), Image.Resampling.LANCZOS)
+
+    fade_left = max(1.0, largura_alvo * 0.28)
+    fade_right = max(1.0, largura_alvo * 0.14)
+    fade_top = max(1.0, altura_alvo * 0.26)
+    fade_bottom = max(1.0, altura_alvo * 0.12)
+    opacidade_max = 0.92 if modo_norm == "dark" else 0.78
+
+    wx = [
+        min(_smoothstep(x / fade_left), _smoothstep((largura_alvo - 1 - x) / fade_right))
+        for x in range(largura_alvo)
+    ]
+    wy = [
+        min(_smoothstep(y / fade_top), _smoothstep((altura_alvo - 1 - y) / fade_bottom))
+        for y in range(altura_alvo)
+    ]
+
+    dados_alpha = [
+        int(round(255.0 * opacidade_max * row_w * col_w))
+        for row_w in wy
+        for col_w in wx
+    ]
+    mascara = Image.new("L", (largura_alvo, altura_alvo))
+    mascara.putdata(dados_alpha)
+    img.putalpha(mascara)
+
+    if len(_CACHE_MAPA_LOGIN_DECO) >= 12:
+        _CACHE_MAPA_LOGIN_DECO.clear()
+    _CACHE_MAPA_LOGIN_DECO[chave] = img
+    return img
 
 
 # ======================================================================
@@ -339,7 +420,7 @@ class JanelaLogin(ctk.CTk):
         btn.configure(width=cfg["largura"], height=cfg["altura"], image=img_n)
 
     def _aplicar_fundo_canvas(self, w: int, h: int, forcar: bool = False):
-        """Desenha o fundo em degradê ambiente da aba Início no canvas principal."""
+        """Desenha o fundo em degradê ambiente e compõe a arte do Mapa de Belém no canto inferior direito."""
         if not hasattr(self, "_canvas_fundo") or not self._canvas_fundo.winfo_exists():
             return
         w_vis = max(320, int(w))
@@ -347,8 +428,16 @@ class JanelaLogin(ctk.CTk):
         modo = self._modo_atual()
         if not forcar and self._bg_size == (w_vis, h_vis) and self._bg_modo == modo:
             return
-        bg_pil = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo)
-        self._bg_photo = ImageTk.PhotoImage(bg_pil)
+        bg_pil = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo).convert("RGBA")
+
+        deco_w = max(230, min(430, int(w_vis * 0.27)))
+        mapa_rgba = _preparar_mapa_login_rgba(deco_w, modo=modo)
+        if mapa_rgba is not None:
+            dest_x = max(0, w_vis - mapa_rgba.width - int(w_vis * 0.012))
+            dest_y = max(0, h_vis - mapa_rgba.height - int(h_vis * 0.015))
+            bg_pil.alpha_composite(mapa_rgba, dest=(dest_x, dest_y))
+
+        self._bg_photo = ImageTk.PhotoImage(bg_pil.convert("RGB"))
         self._bg_size = (w_vis, h_vis)
         self._bg_modo = modo
         if self._bg_item is None:
