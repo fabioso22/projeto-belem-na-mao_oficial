@@ -3,10 +3,13 @@ Visual Principal do BelémNaMão — Guia Inteligente
 Design Moderno, Clean, Profissional e Atrativo baseado no Design System oficial.
 Suporte completo a i18n (PT-BR, EN, ES), Modo Claro/Escuro, Ranking Dinâmico e MySQL.
 """
+import tkinter as tk
+import tkinter.font as tkfont
 import webbrowser
 from typing import Any, Dict, List, Optional
 
 import customtkinter as ctk
+from PIL import Image, ImageDraw, ImageTk
 
 from services.catalogo import buscar_locais, carregar_locais, rotulo_preco
 from services.database import obter_top3_por_categoria_db
@@ -26,21 +29,36 @@ from services.i18n import (
 )
 from services.roteiro import adicionar, carregar_roteiro, limpar, remover, salvar_roteiro
 from views.theme import (
+    ACCENT_CYAN,
+    ACCENT_ORANGE,
+    ACCENT_ORANGE_HOVER,
+    ACCENT_ORANGE_SOFT,
     AMBER,
     BG,
     BTN_SECONDARY_BG,
     BTN_SECONDARY_BORDER,
     BTN_SECONDARY_HOVER,
     BTN_SECONDARY_TEXT,
+    CARD_CINEMA_ALTURA,
+    CARD_CINEMA_LARGURA,
+    CARD_GLASS,
+    CARD_GLASS_HOVER,
     CATEGORIAS_INFO,
     ERROR,
+    FONT_CORPO,
+    FONT_FAMILY,
+    FONT_TITULO,
+    HOME_CATEGORIAS_CARDS,
     LINE,
+    LINE_LIGHT,
+    NAV_BG,
     PANEL,
     PANEL_SUBTLE,
     PRIMARY,
     PRIMARY_BTN,
     PRIMARY_CONTAINER,
     PRIMARY_HOVER,
+    PRIMARY_SOFT,
     SECONDARY,
     SECONDARY_FIXED,
     SECONDARY_HOVER,
@@ -48,7 +66,9 @@ from views.theme import (
     SUCCESS,
     TAG_BG,
     TAG_BORDER,
+    TAG_DARK_BG,
     TAG_TEXT,
+    TAMANHO_ICONE_CATEGORIA,
     TERTIARY,
     TERTIARY_CONTAINER,
     TERTIARY_FIXED,
@@ -60,8 +80,21 @@ from views.theme import (
     TEXT_LIGHT,
     TEXT_MUTED,
     TEXT_TITLE,
+    _carregar_foto_local_crop_2x,
     fonte,
+    fonte_titulo,
+    obter_card_cinema_categoria,
+    obter_ctk_botao_degrade,
+    obter_fundo_degrade_inicio,
+    obter_icone_categoria,
     obter_imagem_processada,
+    obter_pil_botao_acao,
+    obter_pil_botao_hero,
+    obter_pil_card_cinema_categoria,
+    obter_pil_card_explorar,
+    obter_pil_card_parada_roteiro,
+    obter_pil_painel_glass,
+    registrar_fontes,
 )
 
 # Metadados e notas editoriais em PT-BR (traduzidos dinamicamente via i18n)
@@ -227,6 +260,7 @@ class BelemNaMaoApp(ctk.CTk):
         self.geometry(f"{self.LARGURA}x{self.ALTURA}")
         self.minsize(1060, 660)
         self.configure(fg_color=BG)
+        registrar_fontes()
 
         # Estado da Aplicação (chaves canônicas independentes de idioma)
         self.locais = carregar_locais()
@@ -278,51 +312,53 @@ class BelemNaMaoApp(ctk.CTk):
         self.grid_rowconfigure(2, weight=0)  # Rodapé Discreto (Idiomas)
 
     # ==================================================================
-    # 1. Barra de Navegação Superior e Rodapé de Idiomas
+    # 1. Barra de Navegação Superior Limpa e Rodapé de Idiomas
     # ==================================================================
     def _criar_topo_navbar(self):
-        self.navbar = ctk.CTkFrame(self, fg_color=PANEL, height=72, corner_radius=0, border_width=1, border_color=LINE)
+        self.navbar = ctk.CTkFrame(
+            self,
+            fg_color=NAV_BG,
+            height=60,
+            corner_radius=0,
+            border_width=1,
+            border_color=LINE_LIGHT,
+        )
         self.navbar.grid(row=0, column=0, sticky="ew")
         self.navbar.grid_propagate(False)
 
         inner = ctk.CTkFrame(self.navbar, fg_color="transparent")
         inner.pack(fill="both", expand=True, padx=24)
 
-        # Esquerda: Logo + Clima/Maré Intel Pill
+        # Esquerda: Logo em destaque (sem subtítulo)
         esquerda = ctk.CTkFrame(inner, fg_color="transparent")
         esquerda.pack(side="left", fill="y")
 
         logo_box = ctk.CTkFrame(esquerda, fg_color="transparent", cursor="hand2")
-        logo_box.pack(side="left", pady=14)
+        logo_box.pack(side="left", pady=10)
         logo_box.bind("<Button-1>", lambda _e: self.mostrar_inicio())
 
-        emblema = ctk.CTkFrame(logo_box, width=40, height=40, corner_radius=8, fg_color=PRIMARY_BTN)
-        emblema.pack(side="left", padx=(0, 10))
-        emblema.pack_propagate(False)
-        lbl_emb = ctk.CTkLabel(emblema, text="≋", font=fonte(22, "bold"), text_color=SECONDARY_FIXED)
-        lbl_emb.pack(expand=True)
-        lbl_emb.bind("<Button-1>", lambda _e: self.mostrar_inicio())
-
-        brand_text = ctk.CTkFrame(logo_box, fg_color="transparent")
-        brand_text.pack(side="left")
-        ctk.CTkLabel(brand_text, text="Belém", font=fonte(18, "bold"), text_color=TEXT_TITLE).pack(side="left")
-        ctk.CTkLabel(brand_text, text="NaMão", font=fonte(18, "bold"), text_color=SECONDARY).pack(side="left")
-
-        # Widget de Clima e Maré em Tempo Real
-        clima_pill = ctk.CTkFrame(esquerda, fg_color=PANEL_SUBTLE, corner_radius=8, border_width=1, border_color=LINE)
-        clima_pill.pack(side="left", padx=(14, 0), pady=16)
-
-        self.lbl_clima = ctk.CTkLabel(
-            clima_pill,
-            text=t("clima_pill"),
-            font=fonte(11, "bold"),
-            text_color=TEXT_BRAND,
-            padx=12,
-            pady=4,
+        self.btn_emblema = self._criar_botao_degrade(
+            logo_box,
+            "≋",
+            38,
+            38,
+            estilo="primary",
+            raio=10,
+            command=self.mostrar_inicio,
         )
-        self.lbl_clima.pack()
+        self.btn_emblema.pack(side="left", padx=(0, 12))
 
-        # Centro: Menu Pill de Navegação (substitui "Sobre Belém" por "Mais Visitados")
+        brand_top = ctk.CTkFrame(logo_box, fg_color="transparent")
+        brand_top.pack(side="left", pady=4)
+        lbl_b1 = ctk.CTkLabel(brand_top, text="Belém", font=fonte_titulo(22, "bold"), text_color=TEXT_TITLE)
+        lbl_b1.pack(side="left")
+        lbl_b2 = ctk.CTkLabel(brand_top, text="NaMão", font=fonte_titulo(22, "bold"), text_color=ACCENT_ORANGE)
+        lbl_b2.pack(side="left")
+
+        for w in (brand_top, lbl_b1, lbl_b2):
+            w.bind("<Button-1>", lambda _e: self.mostrar_inicio())
+
+        # Centro: Menu de Navegação Principal
         centro = ctk.CTkFrame(inner, fg_color="transparent")
         centro.pack(side="left", expand=True)
 
@@ -334,111 +370,157 @@ class BelemNaMaoApp(ctk.CTk):
             ("ranking", "nav_ranking", self.mostrar_mais_visitados),
         ]
 
-        nav_pill_container = ctk.CTkFrame(centro, fg_color=PANEL_SUBTLE, corner_radius=8, border_width=1, border_color=LINE)
-        nav_pill_container.pack(pady=16)
+        nav_pill_container = ctk.CTkFrame(
+            centro,
+            fg_color=PANEL_SUBTLE,
+            corner_radius=12,
+            border_width=1,
+            border_color=LINE_LIGHT,
+        )
+        nav_pill_container.pack(pady=10)
 
         for chave, i18n_key, cmd in itens_nav:
-            btn = ctk.CTkButton(
+            btn = self._criar_botao_degrade(
                 nav_pill_container,
-                text=t(i18n_key),
-                font=fonte(13, "bold"),
-                height=34,
-                corner_radius=8,
-                fg_color="transparent",
-                text_color=TEXT_MUTED,
-                hover_color=PANEL_SUBTLE,
+                t(i18n_key),
+                110,
+                32,
+                estilo="primary" if chave == self.aba_atual else "glass",
+                raio=9,
                 command=cmd,
             )
             btn.pack(side="left", padx=3, pady=3)
             self.nav_botoes[chave] = btn
 
-        # Direita: Botões Rápidos + Perfil
+        # Direita: Busca rápida + Tema + Usuário + Sair
         direita = ctk.CTkFrame(inner, fg_color="transparent")
-        direita.pack(side="right", fill="y", pady=16)
+        direita.pack(side="right", fill="y", pady=12)
 
-        self.btn_busca_nav = ctk.CTkButton(
+        self.entry_busca_nav = ctk.CTkEntry(
             direita,
-            text=t("btn_buscar_nav"),
+            width=180,
             height=34,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
+            corner_radius=17,
+            fg_color=CARD_GLASS,
             border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            text_color=BTN_SECONDARY_TEXT,
-            hover_color=BTN_SECONDARY_HOVER,
+            border_color=LINE,
+            text_color=TEXT,
+            placeholder_text=t("busca_rapida_placeholder"),
+            placeholder_text_color=TEXT_LIGHT,
             font=fonte(12),
-            command=self.mostrar_explorar,
         )
-        self.btn_busca_nav.pack(side="left", padx=(0, 8))
+        self.entry_busca_nav.pack(side="left", padx=(0, 8))
+        self.entry_busca_nav.bind("<Return>", lambda _e: self._buscar_rapido_nav())
 
-        self.btn_salvos_pill = ctk.CTkButton(
+        modo_atual = self._modo_atual()
+        icone_tema = "☀️" if modo_atual == "dark" else "🌙"
+        self.btn_tema = self._criar_botao_degrade(
             direita,
-            text=t("btn_salvos_nav", n=len(self.roteiro)),
-            height=34,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            text_color=SECONDARY,
-            hover_color=BTN_SECONDARY_HOVER,
-            font=fonte(12, "bold"),
-            command=self.mostrar_roteiro,
-        )
-        self.btn_salvos_pill.pack(side="left", padx=(0, 8))
-
-        modo_atual = ctk.get_appearance_mode().lower()
-        texto_tema = t("tema_claro") if modo_atual == "dark" else t("tema_escuro")
-        self.btn_tema = ctk.CTkButton(
-            direita,
-            text=texto_tema,
-            height=34,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            text_color=BTN_SECONDARY_TEXT,
-            hover_color=BTN_SECONDARY_HOVER,
-            font=fonte(12, "bold"),
+            icone_tema,
+            38,
+            34,
+            estilo="glass",
+            raio=10,
             command=self._alternar_modo_escuro,
         )
         self.btn_tema.pack(side="left", padx=(0, 8))
 
-        perfil_box = ctk.CTkFrame(direita, fg_color=PANEL_SUBTLE, corner_radius=8, border_width=1, border_color=LINE)
-        perfil_box.pack(side="left", padx=(0, 8))
-
-        avatar = ctk.CTkFrame(perfil_box, width=28, height=28, corner_radius=6, fg_color=PRIMARY_BTN)
-        avatar.pack(side="left", padx=(4, 6), pady=3)
-        avatar.pack_propagate(False)
-        ctk.CTkLabel(avatar, text="👤", font=fonte(11), text_color="#FFFFFF").pack(expand=True)
-
         nome_user = self.usuario.get("nome", "Turista").split()[0]
         self.lbl_ola_user = ctk.CTkLabel(
-            perfil_box,
-            text=t("ola_usuario", nome=nome_user),
-            font=fonte(12, "bold"),
-            text_color=TEXT_TITLE,
-        )
-        self.lbl_ola_user.pack(side="left", padx=(0, 10))
-
-        self.btn_sair_nav = ctk.CTkButton(
             direita,
-            text=t("btn_sair"),
-            width=64,
-            height=34,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            text_color=BTN_SECONDARY_TEXT,
-            hover_color=BTN_SECONDARY_HOVER,
+            text=t("ola_usuario", nome=nome_user),
             font=fonte(11, "bold"),
+            text_color=TEXT_MUTED,
+        )
+        self.lbl_ola_user.pack(side="left", padx=(2, 8))
+
+        self.btn_sair_nav = self._criar_botao_degrade(
+            direita,
+            t("btn_sair"),
+            74,
+            34,
+            estilo="glass",
+            raio=10,
             command=self._fazer_logout,
         )
         self.btn_sair_nav.pack(side="left")
 
+    def _modo_atual(self) -> str:
+        return "light" if ctk.get_appearance_mode().lower() == "light" else "dark"
+
+    def _criar_botao_degrade(
+        self,
+        master,
+        texto: str,
+        largura: int,
+        altura: int,
+        estilo: str = "primary",
+        raio: int = 10,
+        command=None,
+    ) -> ctk.CTkButton:
+        """Cria um CTkButton com fundo em degradê real (Pillow RGBA) e transição suave no hover."""
+        modo = self._modo_atual()
+        w_i, h_i, r_i = max(28, int(largura)), max(24, int(altura)), int(raio)
+        img_n = obter_ctk_botao_degrade(texto, w_i, h_i, estilo=estilo, hover=False, modo=modo, raio=r_i)
+        img_h = obter_ctk_botao_degrade(texto, w_i, h_i, estilo=estilo, hover=True, modo=modo, raio=r_i)
+        btn = ctk.CTkButton(
+            master,
+            text="",
+            image=img_n,
+            width=w_i,
+            height=h_i,
+            corner_radius=0,
+            border_width=0,
+            fg_color="transparent",
+            hover=False,
+            command=command,
+            cursor="hand2",
+        )
+        btn._deg_cfg = {
+            "texto": texto,
+            "largura": w_i,
+            "altura": h_i,
+            "estilo": estilo,
+            "raio": r_i,
+        }
+        btn._deg_imgs = (img_n, img_h)
+        btn.bind("<Enter>", lambda _e, b=btn: b.winfo_exists() and b.configure(image=b._deg_imgs[1]))
+        btn.bind("<Leave>", lambda _e, b=btn: b.winfo_exists() and b.configure(image=b._deg_imgs[0]))
+        return btn
+
+    def _atualizar_botao_degrade(
+        self,
+        btn: ctk.CTkButton,
+        texto: Optional[str] = None,
+        estilo: Optional[str] = None,
+        largura: Optional[int] = None,
+        altura: Optional[int] = None,
+    ) -> None:
+        """Atualiza texto, estilo ou tema de um botão em degradê mantendo seus eventos de hover."""
+        cfg = getattr(btn, "_deg_cfg", None)
+        if cfg is None or not btn.winfo_exists():
+            return
+        if texto is not None:
+            cfg["texto"] = texto
+        if estilo is not None:
+            cfg["estilo"] = estilo
+        if largura is not None:
+            cfg["largura"] = max(28, int(largura))
+        if altura is not None:
+            cfg["altura"] = max(24, int(altura))
+        modo = self._modo_atual()
+        img_n = obter_ctk_botao_degrade(
+            cfg["texto"], cfg["largura"], cfg["altura"], estilo=cfg["estilo"], hover=False, modo=modo, raio=cfg["raio"]
+        )
+        img_h = obter_ctk_botao_degrade(
+            cfg["texto"], cfg["largura"], cfg["altura"], estilo=cfg["estilo"], hover=True, modo=modo, raio=cfg["raio"]
+        )
+        btn._deg_imgs = (img_n, img_h)
+        btn.configure(width=cfg["largura"], height=cfg["altura"], image=img_n)
+
     def _criar_rodape_idiomas(self):
         """Cria um rodapé discreto e acessível com seletor de idioma (PT-BR, EN, ES)."""
-        self.footer = ctk.CTkFrame(self, fg_color=PANEL, height=40, corner_radius=0, border_width=1, border_color=LINE)
+        self.footer = ctk.CTkFrame(self, fg_color=NAV_BG, height=40, corner_radius=0, border_width=1, border_color=LINE_LIGHT)
         self.footer.grid(row=2, column=0, sticky="ew")
         self.footer.grid_propagate(False)
 
@@ -468,27 +550,27 @@ class BelemNaMaoApp(ctk.CTk):
         idioma_ativo = get_idioma()
         for codigo in IDIOMAS_DISPONIVEIS:
             ativo = codigo == idioma_ativo
-            btn = ctk.CTkButton(
+            btn = self._criar_botao_degrade(
                 lang_box,
-                text=ROTULOS_IDIOMA[codigo],
-                width=52,
-                height=26,
-                corner_radius=6,
-                fg_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BG,
-                hover_color=PRIMARY_HOVER if ativo else BTN_SECONDARY_HOVER,
-                border_width=1,
-                border_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BORDER,
-                text_color="#FFFFFF" if ativo else BTN_SECONDARY_TEXT,
-                font=fonte(11, "bold"),
+                ROTULOS_IDIOMA[codigo],
+                56,
+                26,
+                estilo="primary" if ativo else "glass",
+                raio=6,
                 command=lambda c=codigo: self._alterar_idioma(c),
             )
             btn.pack(side="left", padx=2)
             self.lang_botoes[codigo] = btn
 
     def _atualizar_textos_fixos(self):
-        """Atualiza imediatamente todos os textos da barra superior e rodapé após troca de idioma."""
+        """Atualiza imediatamente todos os textos e gradientes da barra superior e rodapé."""
         self.title(t("app_title"))
-        self.lbl_clima.configure(text=t("clima_pill"))
+        if hasattr(self, "btn_emblema"):
+            self._atualizar_botao_degrade(self.btn_emblema)
+        if hasattr(self, "lbl_clima") and self.lbl_clima.winfo_exists():
+            self.lbl_clima.configure(text=t("clima_badge"))
+        if hasattr(self, "lbl_mare") and self.lbl_mare.winfo_exists():
+            self.lbl_mare.configure(text=t("mare_badge"))
 
         mapa_nav = {
             "inicio": "nav_inicio",
@@ -498,17 +580,22 @@ class BelemNaMaoApp(ctk.CTk):
         }
         for chave, i18n_key in mapa_nav.items():
             if chave in self.nav_botoes:
-                self.nav_botoes[chave].configure(text=t(i18n_key))
+                self._atualizar_botao_degrade(
+                    self.nav_botoes[chave],
+                    texto=t(i18n_key),
+                    estilo="primary" if chave == self.aba_atual else "glass",
+                )
 
-        self.btn_busca_nav.configure(text=t("btn_buscar_nav"))
-        self.btn_salvos_pill.configure(text=t("btn_salvos_nav", n=len(self.roteiro)))
+        self.entry_busca_nav.configure(placeholder_text=t("busca_rapida_placeholder"))
+        if hasattr(self, "btn_salvos_pill"):
+            self.btn_salvos_pill.configure(text=t("btn_salvos_nav", n=len(self.roteiro)))
 
-        modo_atual = ctk.get_appearance_mode().lower()
-        self.btn_tema.configure(text=t("tema_claro") if modo_atual == "dark" else t("tema_escuro"))
+        modo_atual = self._modo_atual()
+        self._atualizar_botao_degrade(self.btn_tema, texto="☀️" if modo_atual == "dark" else "🌙")
 
         nome_user = self.usuario.get("nome", "Turista").split()[0]
         self.lbl_ola_user.configure(text=t("ola_usuario", nome=nome_user))
-        self.btn_sair_nav.configure(text=t("btn_sair"))
+        self._atualizar_botao_degrade(self.btn_sair_nav, texto=t("btn_sair"))
 
         self.lbl_rodape_info.configure(text=t("rodape_texto"))
         self.lbl_idioma_rodape.configure(text=f"🌐 {t('idioma_label')}")
@@ -516,12 +603,14 @@ class BelemNaMaoApp(ctk.CTk):
         idioma_ativo = get_idioma()
         for codigo, btn in self.lang_botoes.items():
             ativo = codigo == idioma_ativo
-            btn.configure(
-                fg_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BG,
-                hover_color=PRIMARY_HOVER if ativo else BTN_SECONDARY_HOVER,
-                border_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BORDER,
-                text_color="#FFFFFF" if ativo else BTN_SECONDARY_TEXT,
-            )
+            self._atualizar_botao_degrade(btn, estilo="primary" if ativo else "glass")
+
+    def _buscar_rapido_nav(self):
+        """Dispara busca rápida a partir da barra superior direto na aba Explorar."""
+        termo = self.entry_busca_nav.get().strip()
+        self.f_categoria = "Todas"
+        self.f_texto = termo
+        self.mostrar_explorar()
 
     def _alterar_idioma(self, codigo: str):
         """Alterna o idioma em tempo real mantendo estado, tela atual e dados."""
@@ -551,12 +640,24 @@ class BelemNaMaoApp(ctk.CTk):
         modo_atual = ctk.get_appearance_mode().lower()
         if modo_atual == "dark":
             ctk.set_appearance_mode("light")
-            self.btn_tema.configure(text=t("tema_escuro"))
             self._toast(t("toast_tema_claro"))
         else:
             ctk.set_appearance_mode("dark")
-            self.btn_tema.configure(text=t("tema_claro"))
             self._toast(t("toast_tema_escuro"), cor_bg=TERTIARY_CONTAINER)
+
+        # Atualiza gradientes do header/footer e recria as telas para o novo tema
+        self._atualizar_textos_fixos()
+        self._invalidar_cache_telas()
+        if self.aba_atual == "inicio":
+            self.mostrar_inicio()
+        elif self.aba_atual == "explorar":
+            self.mostrar_explorar()
+        elif self.aba_atual == "roteiro":
+            self.mostrar_roteiro()
+        elif self.aba_atual == "ranking":
+            self.mostrar_mais_visitados()
+        elif self.aba_atual == "detalhes" and self._local_detalhe_atual is not None:
+            self.mostrar_detalhes(self._local_detalhe_atual, voltar=self._voltar_detalhe_atual)
 
     def _fazer_logout(self):
         """Encerra a sessão e retorna à tela de login."""
@@ -566,14 +667,11 @@ class BelemNaMaoApp(ctk.CTk):
             self.destroy()
 
     def _marcar_aba_ativa(self, chave_aba: str):
-        """Atualiza a aparência dos botões de navegação para a aba selecionada."""
+        """Atualiza a aparência em degradê dos botões de navegação para a aba selecionada."""
         self.aba_atual = chave_aba
         for chave, btn in self.nav_botoes.items():
             ativo = chave == chave_aba
-            btn.configure(
-                fg_color=PRIMARY_CONTAINER if ativo else "transparent",
-                text_color="#FFFFFF" if ativo else TEXT_MUTED,
-            )
+            self._atualizar_botao_degrade(btn, estilo="primary" if ativo else "glass")
         if hasattr(self, "btn_salvos_pill"):
             self.btn_salvos_pill.configure(text=t("btn_salvos_nav", n=len(self.roteiro)))
 
@@ -600,9 +698,68 @@ class BelemNaMaoApp(ctk.CTk):
             else:
                 w.destroy()
 
+    def _criar_rolagem_com_degrade(self) -> ctk.CTkScrollableFrame:
+        """Cria um CTkScrollableFrame com fundo em degradê noturno contínuo no canvas pai."""
+        modo = "light" if ctk.get_appearance_mode().lower() == "light" else "dark"
+        bg_fallback = "#F8FAFC" if modo == "light" else "#060b14"
+
+        rolagem = ctk.CTkScrollableFrame(self.conteudo, fg_color="transparent", corner_radius=0)
+        parent_canvas = getattr(rolagem, "_parent_canvas", None)
+        if parent_canvas is not None:
+            parent_canvas.configure(bg=bg_fallback)
+            parent_canvas._bg_photo = None
+            parent_canvas._bg_size = (0, 0)
+            parent_canvas._bg_resize_job = None
+            parent_canvas._bg_item = None
+
+            def _aplicar_fundo_canvas(w_vis: int, h_vis: int):
+                w_vis = max(320, int(w_vis))
+                h_vis = max(240, int(h_vis))
+                if parent_canvas._bg_size == (w_vis, h_vis):
+                    return
+                bg_pil = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo)
+                parent_canvas._bg_photo = ImageTk.PhotoImage(bg_pil)
+                parent_canvas._bg_size = (w_vis, h_vis)
+                if parent_canvas._bg_item is None:
+                    parent_canvas._bg_item = parent_canvas.create_image(
+                        0, 0, anchor="nw", image=parent_canvas._bg_photo
+                    )
+                else:
+                    parent_canvas.itemconfigure(parent_canvas._bg_item, image=parent_canvas._bg_photo)
+                parent_canvas.tag_lower(parent_canvas._bg_item)
+
+            def _ao_redim_scroll(event):
+                if parent_canvas._bg_item is not None:
+                    parent_canvas.coords(
+                        parent_canvas._bg_item,
+                        parent_canvas.canvasx(0),
+                        parent_canvas.canvasy(0),
+                    )
+                if parent_canvas._bg_resize_job is not None:
+                    parent_canvas.after_cancel(parent_canvas._bg_resize_job)
+                parent_canvas._bg_resize_job = parent_canvas.after(
+                    60, lambda w=event.width, h=event.height: _aplicar_fundo_canvas(w, h)
+                )
+
+            def _ao_rolar_canvas(_e=None):
+                if parent_canvas._bg_item is not None:
+                    parent_canvas.coords(
+                        parent_canvas._bg_item,
+                        parent_canvas.canvasx(0),
+                        parent_canvas.canvasy(0),
+                    )
+
+            w_ini = max(960, self.winfo_width() or 1280)
+            h_ini = max(580, (self.winfo_height() - 120) or 700)
+            _aplicar_fundo_canvas(w_ini, h_ini)
+            parent_canvas.bind("<Configure>", _ao_redim_scroll, add="+")
+            parent_canvas.bind("<MouseWheel>", _ao_rolar_canvas, add="+")
+
+        return rolagem
+
     def _toast(self, mensagem: str, cor_bg: str = PRIMARY):
         """Exibe uma notificação flutuante elegante no canto inferior."""
-        toast = ctk.CTkFrame(self, fg_color=cor_bg, corner_radius=16, border_width=1, border_color="#314868")
+        toast = ctk.CTkFrame(self, fg_color=cor_bg, corner_radius=14, border_width=1, border_color=LINE)
         toast.place(relx=0.98, rely=0.92, anchor="se")
 
         ctk.CTkLabel(
@@ -620,7 +777,7 @@ class BelemNaMaoApp(ctk.CTk):
         return any(i.get("id") == local.get("id") for i in self.roteiro)
 
     # ==================================================================
-    # 2. Tela Início (Clean + Cache de Frame para troca instantânea)
+    # 2. Tela Início (Fundo Degradê em Canvas + Grid 3x2 Amplo e Imersivo)
     # ==================================================================
     def mostrar_inicio(self):
         self._marcar_aba_ativa("inicio")
@@ -629,138 +786,257 @@ class BelemNaMaoApp(ctk.CTk):
             return
 
         self._limpar_conteudo()
-        rolagem = ctk.CTkScrollableFrame(self.conteudo, fg_color="transparent", corner_radius=0)
-        self._telas_cache["inicio"] = rolagem
-        self._exibir_frame_tela(rolagem)
+        modo = "light" if ctk.get_appearance_mode().lower() == "light" else "dark"
+        bg_fallback = "#F8FAFC" if modo == "light" else "#070b14"
 
-        inner = ctk.CTkFrame(rolagem, fg_color="transparent")
-        inner.pack(fill="x", padx=32, pady=(20, 40))
+        tela_inicio = ctk.CTkFrame(self.conteudo, fg_color=bg_fallback, corner_radius=0)
+        self._telas_cache["inicio"] = tela_inicio
+        self._exibir_frame_tela(tela_inicio)
 
-        # --- A. Card Azul Minimalista e Elegante ---
-        hero = ctk.CTkFrame(inner, fg_color=PRIMARY_CONTAINER, corner_radius=12, border_width=1, border_color=LINE)
-        hero.pack(fill="x", pady=(0, 24))
+        canvas = tk.Canvas(tela_inicio, highlightthickness=0, bd=0, bg=bg_fallback)
+        canvas.pack(fill="both", expand=True)
 
-        hero_content = ctk.CTkFrame(hero, fg_color="transparent")
-        hero_content.pack(fill="both", expand=True, padx=36, pady=32)
+        try:
+            escala = max(1.0, float(self._get_window_scaling()))
+        except Exception:
+            escala = 1.0
 
-        ctk.CTkLabel(
-            hero_content,
-            text=t("hero_titulo"),
-            font=fonte(32, "bold"),
-            text_color="#FFFFFF",
-            justify="left",
-            anchor="w",
-        ).pack(anchor="w", pady=(0, 4))
+        # Dimensões iniciais em pixels físicos do Canvas
+        win_w = max(960, self.winfo_width() or int(1280 * escala))
+        win_h = max(580, (self.winfo_height() - int(130 * escala)) or int(680 * escala))
 
-        ctk.CTkLabel(
-            hero_content,
-            text=t("hero_subtitulo"),
-            font=fonte(14),
-            text_color="#D5E3FF",
-            justify="left",
-            anchor="w",
-        ).pack(anchor="w", pady=(0, 18))
+        margin_x = int(26 * escala)
+        gap_x = int(14 * escala)
+        gap_y = int(14 * escala)
 
-        hero_actions = ctk.CTkFrame(hero_content, fg_color="transparent")
-        hero_actions.pack(anchor="w")
+        # Bloco Hero compacto para maximizar espaço dos cards
+        btn_w1 = int(166 * escala)
+        btn_w2 = int(178 * escala)
+        btn_h = int(34 * escala)
+        btn_gap = int(10 * escala)
 
-        ctk.CTkButton(
-            hero_actions,
-            text=t("hero_btn_explorar"),
-            height=40,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            text_color=BTN_SECONDARY_TEXT,
-            hover_color=BTN_SECONDARY_HOVER,
-            font=fonte(13, "bold"),
-            command=self.mostrar_explorar,
-        ).pack(side="left", padx=(0, 10))
+        h_hero_tit = int(32 * escala)
+        h_gap_tit_btn = int(8 * escala)
+        h_gap_btn_sec = int(12 * escala)
+        h_sec_tit = int(22 * escala)
+        h_gap_sec_grid = int(10 * escala)
+        hero_block_h = h_hero_tit + h_gap_tit_btn + btn_h + h_gap_btn_sec + h_sec_tit + h_gap_sec_grid
 
-        ctk.CTkButton(
-            hero_actions,
-            text=t("hero_btn_roteiro"),
-            height=40,
-            corner_radius=8,
-            fg_color=SECONDARY,
-            text_color="#FFFFFF",
-            hover_color=SECONDARY_HOVER,
-            font=fonte(13, "bold"),
-            command=self.mostrar_roteiro,
-        ).pack(side="left")
+        def _calcular_dimensoes_cards(w_vis: int, h_vis: int):
+            cw_calc = (w_vis - 2 * margin_x - 2 * gap_x) // 3
+            cw_calc = max(int(290 * escala), cw_calc)
+            avail_h = h_vis - hero_block_h - int(22 * escala) - gap_y
+            ch_calc = max(int(175 * escala), min(avail_h // 2, int(cw_calc * 0.62)))
+            return cw_calc, ch_calc
 
-        # --- B. Categorias Bento ---
-        ctk.CTkLabel(inner, text=t("inicio_cats_titulo"), font=fonte(22, "bold"), text_color=TEXT_TITLE).pack(
-            anchor="w", pady=(4, 14)
-        )
+        cw_init, ch_init = _calcular_dimensoes_cards(win_w, win_h)
 
-        grade_cat = ctk.CTkFrame(inner, fg_color="transparent")
-        grade_cat.pack(fill="x", pady=(0, 28))
-        grade_cat.grid_columnconfigure((0, 1, 2, 3, 4), weight=1, uniform="cat_col")
+        # Fontes Tk proporcionais ao DPI (Plus Jakarta Sans para títulos)
+        f_hero = tkfont.Font(family=FONT_TITULO, size=-int(26 * escala), weight="bold")
+        f_sub_h = tkfont.Font(family=FONT_TITULO, size=-int(17 * escala), weight="bold")
 
-        for i, (nome_cat, info) in enumerate(CATEGORIAS_INFO.items()):
-            c_card = ctk.CTkFrame(
-                grade_cat,
-                fg_color=PANEL,
-                corner_radius=12,
-                border_width=1,
-                border_color=LINE,
-                cursor="hand2",
+        cor_tit1 = "#0F172A" if modo == "light" else "#FFFFFF"
+        cor_tit2 = "#EA580C" if modo == "light" else "#ff784e"
+
+        # Referências de PhotoImage mantidas no Canvas para evitar coleta de lixo do Tk
+        canvas._btn_photos = []
+        canvas._card_photos = []
+        canvas._bg_photo = None
+        canvas._resize_job = None
+        canvas._bg_size = (0, 0)
+        canvas._card_size = (cw_init, ch_init)
+        canvas._scroll_y = 0
+        canvas._max_scroll = 0
+
+        # 1. Fundo em degradê inicial
+        bg_pil = obter_fundo_degrade_inicio(win_w, win_h, modo=modo)
+        canvas._bg_photo = ImageTk.PhotoImage(bg_pil)
+        canvas._bg_size = (win_w, win_h)
+        bg_item = canvas.create_image(0, 0, anchor="nw", image=canvas._bg_photo)
+
+        # 2. Título Hero compacto em dois tons
+        t1_txt = t("hero_titulo_parte1")
+        t2_txt = t("hero_titulo_parte2")
+        w_t1 = f_hero.measure(t1_txt)
+        w_t2 = f_hero.measure(t2_txt)
+        item_t1 = canvas.create_text(0, 0, text=t1_txt, font=f_hero, fill=cor_tit1, anchor="w")
+        item_t2 = canvas.create_text(0, 0, text=t2_txt, font=f_hero, fill=cor_tit2, anchor="w")
+
+        # 3. Botões CTA Hero (RGBA transparentes sobre o degradê)
+        ph_b1_n = ImageTk.PhotoImage(obter_pil_botao_hero(t("hero_btn_roteiro"), btn_w1, btn_h, True, False, modo, int(11 * escala)))
+        ph_b1_h = ImageTk.PhotoImage(obter_pil_botao_hero(t("hero_btn_roteiro"), btn_w1, btn_h, True, True, modo, int(11 * escala)))
+        ph_b2_n = ImageTk.PhotoImage(obter_pil_botao_hero(t("hero_btn_explorar"), btn_w2, btn_h, False, False, modo, int(11 * escala)))
+        ph_b2_h = ImageTk.PhotoImage(obter_pil_botao_hero(t("hero_btn_explorar"), btn_w2, btn_h, False, True, modo, int(11 * escala)))
+        canvas._btn_photos.extend([ph_b1_n, ph_b1_h, ph_b2_n, ph_b2_h])
+
+        item_b1 = canvas.create_image(0, 0, anchor="nw", image=ph_b1_n)
+        item_b2 = canvas.create_image(0, 0, anchor="nw", image=ph_b2_n)
+
+        def _bind_canvas_btn(item_id, img_n, img_h, callback):
+            canvas.tag_bind(item_id, "<Enter>", lambda _e: (canvas.itemconfigure(item_id, image=img_h), canvas.configure(cursor="hand2")))
+            canvas.tag_bind(item_id, "<Leave>", lambda _e: (canvas.itemconfigure(item_id, image=img_n), canvas.configure(cursor="")))
+            canvas.tag_bind(item_id, "<Button-1>", lambda _e: callback())
+
+        _bind_canvas_btn(item_b1, ph_b1_n, ph_b1_h, self.mostrar_roteiro)
+        _bind_canvas_btn(item_b2, ph_b2_n, ph_b2_h, self.mostrar_explorar)
+
+        # 4. Título "O que você quer fazer?"
+        item_cats_tit = canvas.create_text(0, 0, text=t("inicio_cats_titulo"), font=f_sub_h, fill=cor_tit1, anchor="center")
+
+        # 5. Grid 3x2 de Cards Cinema / Apple TV (dinâmicos conforme viewport)
+        card_items = []
+        card_meta = []
+        for i, card_info in enumerate(HOME_CATEGORIAS_CARDS):
+            titulo_chave = card_info.get("titulo_i18n") or card_info.get("titulo_pt", "")
+            titulo_txt = traduzir_categoria(titulo_chave)
+            desc_txt = traduzir_categoria_desc(titulo_chave)
+            if not desc_txt or desc_txt == titulo_chave:
+                desc_txt = card_info.get("desc_pt", "")
+
+            cor_tag_hex = (
+                card_info["cor_tag_texto"][1]
+                if isinstance(card_info["cor_tag_texto"], tuple)
+                else card_info["cor_tag_texto"]
             )
-            c_card.grid(row=0, column=i, padx=5, sticky="nsew")
+            cor_borda_hover_hex = (
+                card_info["cor_hover_borda"][1]
+                if isinstance(card_info["cor_hover_borda"], tuple)
+                else card_info["cor_hover_borda"]
+            )
+            item_c = canvas.create_image(0, 0, anchor="nw")
+            card_items.append((i // 3, i % 3, item_c))
+            card_meta.append({
+                "item": item_c,
+                "slug": card_info["slug"],
+                "titulo": titulo_txt,
+                "desc": desc_txt,
+                "tags": tuple(card_info["tags"]),
+                "cor_tag": cor_tag_hex,
+                "cor_hover": cor_borda_hover_hex,
+                "cat_filtro": card_info["filtro_categoria"],
+                "txt_filtro": card_info.get("filtro_texto", ""),
+            })
 
-            c_box = ctk.CTkFrame(c_card, fg_color="transparent")
-            c_box.pack(fill="both", expand=True, padx=16, pady=16)
+        def _renderizar_cards_cinema(cw_target: int, ch_target: int):
+            novos_photos = []
+            for meta in card_meta:
+                pil_n = obter_pil_card_cinema_categoria(
+                    slug=meta["slug"],
+                    titulo=meta["titulo"],
+                    descricao=meta["desc"],
+                    tags=meta["tags"],
+                    cor_tag_texto=meta["cor_tag"],
+                    cor_borda_hover=meta["cor_hover"],
+                    largura=cw_target,
+                    altura=ch_target,
+                    hover=False,
+                )
+                pil_h = obter_pil_card_cinema_categoria(
+                    slug=meta["slug"],
+                    titulo=meta["titulo"],
+                    descricao=meta["desc"],
+                    tags=meta["tags"],
+                    cor_tag_texto=meta["cor_tag"],
+                    cor_borda_hover=meta["cor_hover"],
+                    largura=cw_target,
+                    altura=ch_target,
+                    hover=True,
+                )
+                ph_n = ImageTk.PhotoImage(pil_n)
+                ph_h = ImageTk.PhotoImage(pil_h)
+                novos_photos.extend([ph_n, ph_h])
 
-            tile_emoji = ctk.CTkFrame(c_box, width=44, height=44, corner_radius=10, fg_color=info["cor_bg"])
-            tile_emoji.pack(anchor="w", pady=(0, 10))
-            tile_emoji.pack_propagate(False)
-            ctk.CTkLabel(tile_emoji, text=info["emoji"], font=fonte(22)).pack(expand=True)
+                item_c = meta["item"]
+                canvas.itemconfigure(item_c, image=ph_n)
+                _bind_canvas_btn(
+                    item_c,
+                    ph_n,
+                    ph_h,
+                    lambda cf=meta["cat_filtro"], tf=meta["txt_filtro"]: self._abrir_categoria_home(cf, tf),
+                )
+            canvas._card_photos = novos_photos
+            canvas._card_size = (cw_target, ch_target)
 
-            ctk.CTkLabel(
-                c_box,
-                text=traduzir_categoria(nome_cat),
-                font=fonte(16, "bold"),
-                text_color=TEXT_TITLE,
-            ).pack(anchor="w")
-            ctk.CTkLabel(
-                c_box,
-                text=traduzir_categoria_desc(nome_cat) or info["desc"],
-                font=fonte(12),
-                text_color=TEXT_MUTED,
-                wraplength=175,
-                justify="left",
-            ).pack(anchor="w", pady=(4, 0))
+        _renderizar_cards_cinema(cw_init, ch_init)
 
-            for w in (c_card, c_box, *c_box.winfo_children(), tile_emoji, *tile_emoji.winfo_children()):
-                w.bind("<Button-1>", lambda _e, cat=nome_cat: self._filtrar_por_categoria(cat))
+        def _posicionar_elementos(w_vis: int, h_vis: int):
+            w_vis = max(640, w_vis)
+            h_vis = max(460, h_vis)
+            cx = w_vis // 2
+            cw_cur, ch_cur = canvas._card_size
 
-        # --- C. Destaques Imperdíveis ---
-        topo_destaques = ctk.CTkFrame(inner, fg_color="transparent")
-        topo_destaques.pack(fill="x", pady=(0, 14))
-        ctk.CTkLabel(topo_destaques, text=t("inicio_destaques_titulo"), font=fonte(22, "bold"), text_color=TEXT_TITLE).pack(
-            side="left"
-        )
-        ctk.CTkButton(
-            topo_destaques,
-            text=t("inicio_destaques_ver_todas"),
-            fg_color="transparent",
-            text_color=TEXT_BRAND,
-            hover_color=PANEL_SUBTLE,
-            font=fonte(13, "bold"),
-            command=self.mostrar_explorar,
-        ).pack(side="right")
+            grid_h = 2 * ch_cur + gap_y
+            total_h = hero_block_h + grid_h
 
-        grade_destaques = ctk.CTkFrame(inner, fg_color="transparent")
-        grade_destaques.pack(fill="x", pady=(0, 28))
-        grade_destaques.grid_columnconfigure((0, 1, 2), weight=1, uniform="destaque_col")
+            canvas._max_scroll = max(0, total_h + int(22 * escala) - h_vis)
+            canvas._scroll_y = max(0, min(canvas._scroll_y, canvas._max_scroll))
 
-        destaques_cards = [l for l in self.locais if l.get("id") in ["ver-o-peso", "estacao-das-docas", "bistro-guajara-noturno"]]
-        if len(destaques_cards) < 3:
-            destaques_cards = [l for l in self.locais if l.get("id") in ["ver-o-peso", "feliz-lusitania", "estacao-das-docas"]][:3]
-        for i, loc in enumerate(destaques_cards[:3]):
-            self._criar_card_destaque(grade_destaques, loc, coluna=i)
+            top_y = max(int(10 * escala), (h_vis - total_h) // 2) - canvas._scroll_y
+
+            # Título Hero centralizado
+            y_tit = top_y + h_hero_tit // 2
+            x_tit_start = cx - (w_t1 + w_t2) // 2
+            canvas.coords(item_t1, x_tit_start, y_tit)
+            canvas.coords(item_t2, x_tit_start + w_t1, y_tit)
+
+            # Botões Hero centralizados
+            y_btn = top_y + h_hero_tit + h_gap_tit_btn
+            total_bw = btn_w1 + btn_gap + btn_w2
+            x_b1 = cx - total_bw // 2
+            canvas.coords(item_b1, x_b1, y_btn)
+            canvas.coords(item_b2, x_b1 + btn_w1 + btn_gap, y_btn)
+
+            # Subtítulo de categorias
+            y_sec = y_btn + btn_h + h_gap_btn_sec + h_sec_tit // 2
+            canvas.coords(item_cats_tit, cx, y_sec)
+
+            # Grid 3x2 amplo ocupando a área útil
+            y_grid = top_y + hero_block_h
+            grid_w = 3 * cw_cur + 2 * gap_x
+            x_grid = cx - grid_w // 2
+            for row_idx, col_idx, item_c in card_items:
+                px = x_grid + col_idx * (cw_cur + gap_x)
+                py = y_grid + row_idx * (ch_cur + gap_y)
+                canvas.coords(item_c, px, py)
+
+        def _atualizar_viewport(w_vis: int, h_vis: int):
+            w_vis = max(320, w_vis)
+            h_vis = max(240, h_vis)
+            if canvas._bg_size != (w_vis, h_vis):
+                novo_bg = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo)
+                canvas._bg_photo = ImageTk.PhotoImage(novo_bg)
+                canvas._bg_size = (w_vis, h_vis)
+                canvas.itemconfigure(bg_item, image=canvas._bg_photo)
+
+            cw_novo, ch_novo = _calcular_dimensoes_cards(w_vis, h_vis)
+            cw_ant, ch_ant = canvas._card_size
+            if abs(cw_novo - cw_ant) >= 6 or abs(ch_novo - ch_ant) >= 6:
+                _renderizar_cards_cinema(cw_novo, ch_novo)
+            _posicionar_elementos(w_vis, h_vis)
+
+        def _ao_redimensionar(event):
+            w_vis, h_vis = event.width, event.height
+            _posicionar_elementos(w_vis, h_vis)
+            if canvas._resize_job is not None:
+                canvas.after_cancel(canvas._resize_job)
+            canvas._resize_job = canvas.after(60, lambda w=w_vis, h=h_vis: _atualizar_viewport(w, h))
+
+        def _ao_rolar(event):
+            if canvas._max_scroll <= 0:
+                return
+            delta = -1 if event.delta > 0 else 1
+            canvas._scroll_y = max(0, min(canvas._max_scroll, canvas._scroll_y + delta * 36))
+            _posicionar_elementos(canvas.winfo_width(), canvas.winfo_height())
+
+        canvas.bind("<Configure>", _ao_redimensionar)
+        canvas.bind("<MouseWheel>", _ao_rolar)
+        _posicionar_elementos(win_w, win_h)
+
+    def _abrir_categoria_home(self, categoria: str, termo_busca: str = ""):
+        """Abre a tela Explorar filtrada pela categoria (e termo opcional) do card inicial."""
+        self.f_categoria = categoria
+        self.f_texto = termo_busca
+        self.mostrar_explorar()
 
     def _criar_card_destaque(self, master, local: Dict[str, Any], coluna: int):
         meta = METADADOS_LOCAIS.get(local.get("id", ""), {})
@@ -812,30 +1088,24 @@ class BelemNaMaoApp(ctk.CTk):
         botoes.pack(side="bottom", fill="x")
 
         presente = self._no_roteiro(local)
-        btn_it = ctk.CTkButton(
+        btn_it = self._criar_botao_degrade(
             botoes,
-            text=t("btn_no_roteiro") if presente else t("btn_add_roteiro"),
-            height=36,
-            corner_radius=8,
-            fg_color=TERTIARY_CONTAINER if presente else PRIMARY_BTN,
-            hover_color=TERTIARY if presente else PRIMARY_HOVER,
-            text_color="#FFFFFF",
-            font=fonte(12, "bold"),
+            t("btn_no_roteiro") if presente else t("btn_add_roteiro"),
+            150,
+            36,
+            estilo="success" if presente else "primary",
+            raio=8,
         )
         btn_it.configure(command=lambda l=local, b=btn_it: self.alternar_roteiro_btn(l, b, estilo="card"))
         btn_it.pack(side="left", fill="x", expand=True, padx=(0, 6))
 
-        ctk.CTkButton(
+        self._criar_botao_degrade(
             botoes,
-            text=t("btn_detalhes"),
-            height=36,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            hover_color=BTN_SECONDARY_HOVER,
-            text_color=BTN_SECONDARY_TEXT,
-            font=fonte(12, "bold"),
+            t("btn_detalhes"),
+            94,
+            36,
+            estilo="glass",
+            raio=8,
             command=lambda l=local: self.mostrar_detalhes(l, voltar=self.mostrar_inicio),
         ).pack(side="right")
 
@@ -847,123 +1117,161 @@ class BelemNaMaoApp(ctk.CTk):
         self.mostrar_explorar()
 
     # ==================================================================
-    # 3. Tela Explorar (Alto Contraste #FFFFFF em Tema Escuro + Filtros)
+    # 3. Tela Explorar (Degradê Home + Glassmorphism RGBA sem "Sobras")
     # ==================================================================
     def mostrar_explorar(self):
         self._limpar_conteudo()
         self._marcar_aba_ativa("explorar")
 
-        rolagem = ctk.CTkScrollableFrame(self.conteudo, fg_color="transparent", corner_radius=0)
-        rolagem.pack(fill="both", expand=True)
+        modo = "light" if ctk.get_appearance_mode().lower() == "light" else "dark"
+        bg_fallback = "#F8FAFC" if modo == "light" else "#060b14"
+        bg_glass_inner = "#FFFFFF" if modo == "light" else "#131b2d"
 
-        inner = ctk.CTkFrame(rolagem, fg_color="transparent")
-        inner.pack(fill="x", padx=32, pady=(20, 40))
+        tela_explorar = ctk.CTkFrame(self.conteudo, fg_color=bg_fallback, corner_radius=0)
+        tela_explorar.pack(fill="both", expand=True)
 
-        # Cabeçalho da Aba
-        topo = ctk.CTkFrame(inner, fg_color="transparent")
-        topo.pack(fill="x", pady=(0, 14))
+        canvas = tk.Canvas(tela_explorar, highlightthickness=0, bd=0, bg=bg_fallback)
+        scrollbar = ctk.CTkScrollbar(tela_explorar, orientation="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
 
-        topo_esq = ctk.CTkFrame(topo, fg_color="transparent")
-        topo_esq.pack(side="left")
+        try:
+            escala = max(1.0, float(self._get_window_scaling()))
+        except Exception:
+            escala = 1.0
 
-        ctk.CTkLabel(topo_esq, text=t("explorar_eyebrow"), font=fonte(11, "bold"), text_color=SECONDARY).pack(anchor="w")
-        ctk.CTkLabel(topo_esq, text=t("explorar_titulo"), font=fonte(28, "bold"), text_color=TEXT_EXPLORAR).pack(anchor="w")
-        ctk.CTkLabel(
-            topo_esq,
-            text=t("explorar_subtitulo"),
-            font=fonte(13),
-            text_color=TEXT_EXPLORAR,
-        ).pack(anchor="w")
+        win_w = max(960, self.winfo_width() or int(1280 * escala))
+        win_h = max(580, (self.winfo_height() - int(102 * escala)) or int(700 * escala))
 
-        # Barra de Pesquisa Flutuante
-        barra_busca = ctk.CTkFrame(inner, fg_color=PANEL, corner_radius=8, border_width=1, border_color=LINE)
-        barra_busca.pack(fill="x", pady=(0, 12))
+        canvas._bg_photo = None
+        canvas._bg_size = (0, 0)
+        canvas._filtros_bg_photo = None
+        canvas._filtros_bg_size = (0, 0)
+        canvas._bg_resize_job = None
+        canvas._card_canvas_items = []
+        canvas._card_photos = []
+        canvas._empty_win_id = None
+        canvas._empty_widget = None
+        canvas._cards_w = 0
+        canvas._escala = escala
+        canvas._modo = modo
 
-        ctk.CTkLabel(barra_busca, text="🔍", font=fonte(16), text_color=TEXT_EXPLORAR).pack(side="left", padx=(16, 6), pady=12)
+        bg_pil = obter_fundo_degrade_inicio(win_w, win_h, modo=modo)
+        canvas._bg_photo = ImageTk.PhotoImage(bg_pil)
+        canvas._bg_size = (win_w, win_h)
+        bg_item = canvas.create_image(0, 0, anchor="nw", image=canvas._bg_photo)
+        canvas._bg_item = bg_item
+
+        def _sync_bg_y(*_args):
+            canvas.coords(bg_item, 0, canvas.canvasy(0))
+            canvas.tag_lower(bg_item)
+
+        def _on_yscroll(*args):
+            scrollbar.set(*args)
+            _sync_bg_y()
+
+        canvas.configure(yscrollcommand=_on_yscroll)
+
+        # Título limpo diretamente sobre o degradê (sem eyebrow nem subtítulo)
+        f_tit_exp = tkfont.Font(family=FONT_TITULO, size=-int(26 * escala), weight="bold")
+        cor_tit_exp = "#0F172A" if modo == "light" else "#FFFFFF"
+        item_tit_exp = canvas.create_text(0, 0, text=t("explorar_titulo"), font=f_tit_exp, fill=cor_tit_exp, anchor="nw")
+
+        # Painel Flutuante de Filtros com fundo Glassmorphism RGBA (cantos 100% transparentes)
+        item_filtros_bg = canvas.create_image(0, 0, anchor="nw")
+        painel_filtros = ctk.CTkFrame(
+            canvas,
+            fg_color=bg_glass_inner,
+            bg_color=bg_glass_inner,
+            corner_radius=0,
+            border_width=0,
+        )
+
+        # Linha 1: Busca rápida
+        barra_busca = ctk.CTkFrame(
+            painel_filtros,
+            fg_color=("#F1F5F9", "#0e1525"),
+            corner_radius=12,
+            border_width=1,
+            border_color=LINE,
+        )
+        barra_busca.pack(fill="x", pady=(0, 10))
+
+        ctk.CTkLabel(barra_busca, text="🔍", font=fonte(15), text_color=TEXT_EXPLORAR).pack(side="left", padx=(14, 6), pady=7)
 
         self.entry_busca = ctk.CTkEntry(
             barra_busca,
-            height=44,
+            height=36,
             corner_radius=0,
             fg_color="transparent",
             border_width=0,
             text_color=TEXT_EXPLORAR,
             placeholder_text=t("explorar_busca_placeholder"),
             placeholder_text_color=TEXT_LIGHT,
-            font=fonte(14),
+            font=fonte(13),
         )
         self.entry_busca.pack(side="left", fill="x", expand=True)
         if self.f_texto:
             self.entry_busca.insert(0, self.f_texto)
 
-        btn_limpar_busca = ctk.CTkButton(
+        btn_limpar_busca = self._criar_botao_degrade(
             barra_busca,
-            text="✕",
-            width=32,
-            height=32,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            text_color=TEXT_EXPLORAR,
-            hover_color=BTN_SECONDARY_HOVER,
-            font=fonte(12, "bold"),
+            "✕",
+            30,
+            30,
+            estilo="glass",
+            raio=8,
             command=self._limpar_campo_busca,
         )
-        btn_limpar_busca.pack(side="right", padx=(6, 12))
+        btn_limpar_busca.pack(side="right", padx=(6, 10))
 
-        # Carrossel de Categorias
-        chips_frame = ctk.CTkFrame(inner, fg_color="transparent")
-        chips_frame.pack(fill="x", pady=(0, 12))
+        # Linha 2: Chips de Categorias em degradê
+        chips_frame = ctk.CTkFrame(painel_filtros, fg_color="transparent")
+        chips_frame.pack(fill="x", pady=(0, 10))
 
         self.chips_botoes: Dict[str, ctk.CTkButton] = {}
         for chave_c in ["Todas", *CATEGORIAS_INFO.keys()]:
             ativo = chave_c == self.f_categoria
-            btn_c = ctk.CTkButton(
+            txt_c = traduzir_categoria(chave_c)
+            larg_c = max(96, int(len(txt_c) * 8.5 + 32))
+            btn_c = self._criar_botao_degrade(
                 chips_frame,
-                text=traduzir_categoria(chave_c),
-                height=34,
-                corner_radius=8,
-                fg_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BG,
-                text_color="#FFFFFF" if ativo else TEXT_EXPLORAR,
-                border_width=1,
-                border_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BORDER,
-                hover_color=PRIMARY_HOVER if ativo else BTN_SECONDARY_HOVER,
-                font=fonte(12, "bold"),
+                txt_c,
+                larg_c,
+                32,
+                estilo="primary" if ativo else "glass",
+                raio=10,
                 command=lambda n=chave_c: self._selecionar_categoria_chip(n),
             )
             btn_c.pack(side="left", padx=(0, 8))
             self.chips_botoes[chave_c] = btn_c
 
-        # Barra Secundária de Filtros (Preço, Bairro e Contador)
-        barra_filtros = ctk.CTkFrame(inner, fg_color=PANEL_SUBTLE, corner_radius=12, border_width=1, border_color=LINE)
-        barra_filtros.pack(fill="x", pady=(0, 18))
-
-        bf_inner = ctk.CTkFrame(barra_filtros, fg_color="transparent")
-        bf_inner.pack(fill="both", expand=True, padx=16, pady=10)
+        # Linha 3: Preço em degradê, Bairro e Contagem
+        bf_inner = ctk.CTkFrame(painel_filtros, fg_color="transparent")
+        bf_inner.pack(fill="x")
 
         ctk.CTkLabel(bf_inner, text=t("explorar_preco_label"), font=fonte(12, "bold"), text_color=TEXT_EXPLORAR).pack(
             side="left", padx=(0, 8)
         )
-        opcoes_preco = [traduzir_preco_filtro(k) for k in ("Qualquer", "Baixo", "Médio", "Alto")]
-        self.seg_preco = ctk.CTkSegmentedButton(
-            bf_inner,
-            values=opcoes_preco,
-            height=32,
-            corner_radius=8,
-            fg_color=PANEL,
-            selected_color=SEG_SELECTED_BG,
-            selected_hover_color=PRIMARY_HOVER,
-            unselected_color=PANEL,
-            unselected_hover_color=PANEL_SUBTLE,
-            text_color=TEXT_EXPLORAR,
-            font=fonte(11, "bold"),
-            command=self._filtrar_preco,
-        )
-        self.seg_preco.set(traduzir_preco_filtro(self.f_preco))
-        self.seg_preco.pack(side="left", padx=(0, 16))
+        self.preco_botoes: Dict[str, ctk.CTkButton] = {}
+        preco_wrap = ctk.CTkFrame(bf_inner, fg_color="transparent")
+        preco_wrap.pack(side="left", padx=(0, 14))
+        for chave_p in ("Qualquer", "Baixo", "Médio", "Alto"):
+            rotulo_p = traduzir_preco_filtro(chave_p)
+            ativo_p = self.f_preco == chave_p
+            larg_p = max(72, int(len(rotulo_p) * 8.0 + 26))
+            btn_p = self._criar_botao_degrade(
+                preco_wrap,
+                rotulo_p,
+                larg_p,
+                28,
+                estilo="primary" if ativo_p else "glass",
+                raio=8,
+                command=lambda r=rotulo_p: self._filtrar_preco(r),
+            )
+            btn_p.pack(side="left", padx=(0, 6))
+            self.preco_botoes[chave_p] = btn_p
 
-        # Filtro de Bairros (inclui Umarizal)
         todos_bairros_label = t("filtro_todos_bairros")
         self._bairros_mapa_display = {
             todos_bairros_label: "Todos",
@@ -977,10 +1285,10 @@ class BelemNaMaoApp(ctk.CTk):
         self.menu_bairro = ctk.CTkOptionMenu(
             bf_inner,
             values=bairros_exibidos,
-            height=32,
-            corner_radius=8,
-            fg_color=PANEL,
-            button_color=PANEL_SUBTLE,
+            height=30,
+            corner_radius=10,
+            fg_color=("#F1F5F9", "#192338"),
+            button_color=CARD_GLASS_HOVER,
             button_hover_color=LINE,
             text_color=TEXT_EXPLORAR,
             font=fonte(12),
@@ -990,12 +1298,102 @@ class BelemNaMaoApp(ctk.CTk):
         self.menu_bairro.set(display_bairro_atual)
         self.menu_bairro.pack(side="left")
 
-        # Indicador de Resultados
-        self.lbl_contagem = ctk.CTkLabel(bf_inner, text="", font=fonte(12, "bold"), text_color=TEXT_EXPLORAR)
+        self.lbl_contagem = ctk.CTkLabel(bf_inner, text="", font=fonte(12, "bold"), text_color=ACCENT_CYAN)
         self.lbl_contagem.pack(side="right")
 
-        self.container_cards = ctk.CTkFrame(inner, fg_color="transparent")
-        self.container_cards.pack(fill="both", expand=True)
+        win_filtros = canvas.create_window(0, 0, anchor="nw", window=painel_filtros)
+
+        def _on_mousewheel(event):
+            if self.aba_atual == "explorar" and canvas.winfo_exists():
+                canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+                _sync_bg_y()
+
+        canvas.bind("<MouseWheel>", _on_mousewheel)
+        canvas._mw_id = self.bind_all("<MouseWheel>", _on_mousewheel, add="+")
+
+        self._explorar_canvas = canvas
+
+        def _reposicionar_explorar(w_vis: int, recriar_se_mudar: bool = True):
+            w_vis = max(720, int(w_vis))
+            pad_x = int(32 * escala)
+            content_w = w_vis - pad_x * 2
+            gap_x = int(16 * escala)
+            gap_y = int(16 * escala)
+
+            y_cur = int(22 * escala)
+            canvas.coords(item_tit_exp, pad_x, y_cur)
+            y_cur += int(58 * escala)
+
+            inset_x = int(14 * escala)
+            inset_y = int(12 * escala)
+            painel_filtros.update_idletasks()
+            inner_h = max(int(122 * escala), painel_filtros.winfo_reqheight())
+            filtros_h = inner_h + inset_y * 2
+
+            if canvas._filtros_bg_size != (content_w, filtros_h):
+                fg_bg = obter_pil_painel_glass(content_w, filtros_h, raio=16, modo=modo)
+                canvas._filtros_bg_photo = ImageTk.PhotoImage(fg_bg)
+                canvas._filtros_bg_size = (content_w, filtros_h)
+                canvas.itemconfigure(item_filtros_bg, image=canvas._filtros_bg_photo)
+
+            canvas.coords(item_filtros_bg, pad_x, y_cur)
+            canvas.coords(win_filtros, pad_x + inset_x, y_cur + inset_y)
+            canvas.itemconfigure(win_filtros, width=max(400, content_w - inset_x * 2))
+
+            y_cards = y_cur + filtros_h + int(22 * escala)
+            cw_phys = max(240, (content_w - 2 * gap_x) // 3)
+            if recriar_se_mudar and abs(cw_phys - canvas._cards_w) >= 12:
+                canvas._cards_w = cw_phys
+                self._renderizar_catalogo()
+                return
+
+            ch_phys = max(int(310 * escala), int(cw_phys * 0.88))
+            btn_h = int(34 * escala)
+            btn_pad = int(14 * escala)
+            btn_gap = int(8 * escala)
+            btn_det_w = int(88 * escala)
+            btn_rot_w = max(110, cw_phys - btn_pad * 2 - btn_gap - btn_det_w)
+
+            max_bottom = y_cards + int(24 * escala)
+            if canvas._empty_win_id is not None:
+                canvas.coords(canvas._empty_win_id, pad_x, y_cards)
+                canvas.itemconfigure(canvas._empty_win_id, width=content_w)
+                max_bottom = max(max_bottom, y_cards + int(280 * escala))
+            else:
+                for idx, item_info in enumerate(canvas._card_canvas_items):
+                    row = idx // 3
+                    col = idx % 3
+                    cx_pos = pad_x + col * (cw_phys + gap_x)
+                    cy_pos = y_cards + row * (ch_phys + gap_y)
+                    canvas.coords(item_info["bg"], cx_pos, cy_pos)
+                    by = cy_pos + ch_phys - btn_pad - btn_h
+                    canvas.coords(item_info["btn_rot"], cx_pos + btn_pad, by)
+                    canvas.coords(item_info["btn_det"], cx_pos + btn_pad + btn_rot_w + btn_gap, by)
+                    max_bottom = max(max_bottom, cy_pos + ch_phys + int(28 * escala))
+
+            canvas.configure(scrollregion=(0, 0, w_vis, max(win_h, max_bottom)))
+            _sync_bg_y()
+
+        def _atualizar_bg_explorar(w_vis: int, h_vis: int):
+            w_vis = max(320, int(w_vis))
+            h_vis = max(240, int(h_vis))
+            if canvas._bg_size != (w_vis, h_vis):
+                novo_bg = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo)
+                canvas._bg_photo = ImageTk.PhotoImage(novo_bg)
+                canvas._bg_size = (w_vis, h_vis)
+                canvas.itemconfigure(bg_item, image=canvas._bg_photo)
+            _reposicionar_explorar(w_vis)
+
+        def _ao_redim_explorar(event):
+            _reposicionar_explorar(event.width)
+            if canvas._bg_resize_job is not None:
+                canvas.after_cancel(canvas._bg_resize_job)
+            canvas._bg_resize_job = canvas.after(
+                60, lambda w=event.width, h=event.height: _atualizar_bg_explorar(w, h)
+            )
+
+        canvas._reposicionar = _reposicionar_explorar
+        canvas.bind("<Configure>", _ao_redim_explorar)
 
         self.entry_busca.bind("<KeyRelease>", lambda _e: self._renderizar_catalogo())
         self._renderizar_catalogo()
@@ -1009,24 +1407,57 @@ class BelemNaMaoApp(ctk.CTk):
         self.f_categoria = nome_c
         for n, btn in self.chips_botoes.items():
             ativo = n == nome_c
-            btn.configure(
-                fg_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BG,
-                text_color="#FFFFFF" if ativo else TEXT_EXPLORAR,
-                border_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BORDER,
-            )
+            self._atualizar_botao_degrade(btn, estilo="primary" if ativo else "glass")
         self._renderizar_catalogo()
 
     def _filtrar_preco(self, rotulo: str):
         self.f_preco = chave_preco_por_rotulo(rotulo)
+        for chave_p, btn in getattr(self, "preco_botoes", {}).items():
+            ativo_p = chave_p == self.f_preco
+            self._atualizar_botao_degrade(btn, estilo="primary" if ativo_p else "glass")
         self._renderizar_catalogo()
 
     def _filtrar_bairro(self, valor_exibido: str):
         self.f_bairro = self._bairros_mapa_display.get(valor_exibido, valor_exibido)
         self._renderizar_catalogo()
 
+    def _alternar_roteiro_explorar_canvas(self, canvas: tk.Canvas, local: Dict[str, Any], info_item: Dict[str, Any]):
+        """Alterna o local no roteiro e atualiza imediatamente o botão RGBA no Canvas."""
+        if self._no_roteiro(local):
+            self.roteiro = remover(self.roteiro, local.get("id", ""), usuario_id=self.usuario_id)
+            self._toast(t("toast_rem_roteiro", nome=local["nome"]))
+            presente = False
+        else:
+            self.roteiro = adicionar(self.roteiro, local, usuario_id=self.usuario_id)
+            self._toast(t("toast_add_roteiro", nome=local["nome"]), cor_bg=TERTIARY_CONTAINER)
+            presente = True
+
+        ph_n = info_item["ph_rot_ok_n"] if presente else info_item["ph_rot_add_n"]
+        ph_h = info_item["ph_rot_ok_h"] if presente else info_item["ph_rot_add_h"]
+        info_item["cur_rot_n"] = ph_n
+        info_item["cur_rot_h"] = ph_h
+        canvas.itemconfigure(info_item["btn_rot"], image=ph_h)
+        if hasattr(self, "btn_salvos_pill"):
+            self.btn_salvos_pill.configure(text=t("btn_salvos_nav", n=len(self.roteiro)))
+        self._invalidar_cache_telas()
+
     def _renderizar_catalogo(self):
-        for w in self.container_cards.winfo_children():
-            w.destroy()
+        canvas = getattr(self, "_explorar_canvas", None)
+        if canvas is None or not canvas.winfo_exists():
+            return
+
+        for info in canvas._card_canvas_items:
+            canvas.delete(info["bg"])
+            canvas.delete(info["btn_rot"])
+            canvas.delete(info["btn_det"])
+        if canvas._empty_win_id is not None:
+            canvas.delete(canvas._empty_win_id)
+            canvas._empty_win_id = None
+        if canvas._empty_widget is not None and canvas._empty_widget.winfo_exists():
+            canvas._empty_widget.destroy()
+            canvas._empty_widget = None
+        canvas._card_canvas_items.clear()
+        canvas._card_photos.clear()
 
         self.f_texto = self.entry_busca.get().strip()
         encontrados = buscar_locais(self.locais, self.f_texto, self.f_categoria, self.f_preco)
@@ -1036,118 +1467,112 @@ class BelemNaMaoApp(ctk.CTk):
 
         self.lbl_contagem.configure(text=t("explorar_contagem", n=len(encontrados), total=len(self.locais)))
 
+        escala = canvas._escala
+        modo = canvas._modo
+        w_vis = max(960, canvas.winfo_width() or self.winfo_width() or int(1280 * escala))
+        pad_x = int(32 * escala)
+        gap_x = int(16 * escala)
+        cw_phys = max(240, (w_vis - pad_x * 2 - 2 * gap_x) // 3)
+        ch_phys = max(int(310 * escala), int(cw_phys * 0.88))
+        canvas._cards_w = cw_phys
+
         if not encontrados:
-            self._criar_estado_vazio(self.container_cards)
+            vazio = ctk.CTkFrame(
+                canvas,
+                fg_color=CARD_GLASS,
+                corner_radius=16,
+                border_width=1,
+                border_color=LINE,
+                width=max(560, int((w_vis - pad_x * 2) / escala)),
+            )
+            self._criar_estado_vazio(vazio)
+            canvas._empty_widget = vazio
+            canvas._empty_win_id = canvas.create_window(pad_x, 0, anchor="nw", window=vazio)
+            canvas._reposicionar(w_vis, recriar_se_mudar=False)
             return
 
-        grid = ctk.CTkFrame(self.container_cards, fg_color="transparent")
-        grid.pack(fill="x")
-        grid.grid_columnconfigure((0, 1, 2), weight=1, uniform="grid_locais")
+        btn_h = int(34 * escala)
+        btn_pad = int(14 * escala)
+        btn_gap = int(8 * escala)
+        btn_det_w = int(88 * escala)
+        btn_rot_w = max(110, cw_phys - btn_pad * 2 - btn_gap - btn_det_w)
+        r_btn = int(10 * escala)
 
-        for idx, local in enumerate(encontrados):
-            row = idx // 3
-            col = idx % 3
-            self._criar_card_catalogo(grid, local, row, col)
+        ph_rot_add_n = ImageTk.PhotoImage(obter_pil_botao_acao(t("btn_add_roteiro"), btn_rot_w, btn_h, "primary", False, modo, r_btn))
+        ph_rot_add_h = ImageTk.PhotoImage(obter_pil_botao_acao(t("btn_add_roteiro"), btn_rot_w, btn_h, "primary", True, modo, r_btn))
+        ph_rot_ok_n = ImageTk.PhotoImage(obter_pil_botao_acao(t("btn_no_roteiro"), btn_rot_w, btn_h, "success", False, modo, r_btn))
+        ph_rot_ok_h = ImageTk.PhotoImage(obter_pil_botao_acao(t("btn_no_roteiro"), btn_rot_w, btn_h, "success", True, modo, r_btn))
+        ph_det_n = ImageTk.PhotoImage(obter_pil_botao_acao(t("btn_detalhes"), btn_det_w, btn_h, "glass", False, modo, r_btn))
+        ph_det_h = ImageTk.PhotoImage(obter_pil_botao_acao(t("btn_detalhes"), btn_det_w, btn_h, "glass", True, modo, r_btn))
+        canvas._card_photos.extend([ph_rot_add_n, ph_rot_add_h, ph_rot_ok_n, ph_rot_ok_h, ph_det_n, ph_det_h])
 
-    def _criar_card_catalogo(self, master, local: Dict[str, Any], row: int, col: int):
-        meta = METADADOS_LOCAIS.get(local.get("id", ""), {})
-        loc_t = traduzir_local(local, meta)
+        for local in encontrados:
+            meta = METADADOS_LOCAIS.get(local.get("id", ""), {})
+            cat_txt = traduzir_categoria(local.get("categoria", ["Passeio"])[0])
+            rating = float(meta.get("rating", 4.8))
+            preco_bairro = f"{rotulo_preco(local.get('preco'))}  •  {local.get('bairro', 'Belém')}"
 
-        card = ctk.CTkFrame(master, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE, cursor="hand2")
-        card.grid(row=row, column=col, padx=6, pady=8, sticky="nsew")
+            pil_n = obter_pil_card_explorar(local.get("id", ""), local["nome"], cat_txt, rating, preco_bairro, cw_phys, ch_phys, False, modo)
+            pil_h = obter_pil_card_explorar(local.get("id", ""), local["nome"], cat_txt, rating, preco_bairro, cw_phys, ch_phys, True, modo)
+            ph_bg_n = ImageTk.PhotoImage(pil_n)
+            ph_bg_h = ImageTk.PhotoImage(pil_h)
+            canvas._card_photos.extend([ph_bg_n, ph_bg_h])
 
-        img_ctk = obter_imagem_processada(local.get("id", ""), 360, 202, raio=12, apenas_topo=True)
-        lbl_img = ctk.CTkLabel(card, text="", image=img_ctk)
-        lbl_img.pack(side="top", fill="x", padx=0, pady=0)
+            presente = self._no_roteiro(local)
+            cur_rot_n = ph_rot_ok_n if presente else ph_rot_add_n
+            cur_rot_h = ph_rot_ok_h if presente else ph_rot_add_h
 
-        corpo = ctk.CTkFrame(card, fg_color="transparent")
-        corpo.pack(side="top", fill="both", expand=True, padx=18, pady=16)
+            item_bg = canvas.create_image(0, 0, anchor="nw", image=ph_bg_n)
+            item_rot = canvas.create_image(0, 0, anchor="nw", image=cur_rot_n)
+            item_det = canvas.create_image(0, 0, anchor="nw", image=ph_det_n)
 
-        meta_row = ctk.CTkFrame(corpo, fg_color="transparent")
-        meta_row.pack(fill="x", pady=(0, 8))
+            info_item = {
+                "bg": item_bg,
+                "btn_rot": item_rot,
+                "btn_det": item_det,
+                "ph_bg_n": ph_bg_n,
+                "ph_bg_h": ph_bg_h,
+                "ph_rot_add_n": ph_rot_add_n,
+                "ph_rot_add_h": ph_rot_add_h,
+                "ph_rot_ok_n": ph_rot_ok_n,
+                "ph_rot_ok_h": ph_rot_ok_h,
+                "cur_rot_n": cur_rot_n,
+                "cur_rot_h": cur_rot_h,
+            }
+            canvas._card_canvas_items.append(info_item)
 
-        tag_cat = ctk.CTkFrame(meta_row, fg_color=TAG_BG, corner_radius=6, border_width=1, border_color=TAG_BORDER)
-        tag_cat.pack(side="left", padx=(0, 6))
-        tag_txt = traduzir_categoria(local.get("categoria", ["Passeio"])[0])
-        ctk.CTkLabel(
-            tag_cat,
-            text=tag_txt,
-            font=fonte(10, "bold"),
-            text_color=TEXT_EXPLORAR,
-            padx=8,
-            pady=2,
-        ).pack()
+            canvas.tag_bind(item_bg, "<Enter>", lambda _e, ii=info_item: (canvas.itemconfigure(ii["bg"], image=ii["ph_bg_h"]), canvas.configure(cursor="hand2")))
+            canvas.tag_bind(item_bg, "<Leave>", lambda _e, ii=info_item: (canvas.itemconfigure(ii["bg"], image=ii["ph_bg_n"]), canvas.configure(cursor="")))
+            canvas.tag_bind(item_bg, "<Button-1>", lambda _e, l=local: self.mostrar_detalhes(l, voltar=self.mostrar_explorar))
 
-        ctk.CTkLabel(
-            meta_row,
-            text=f"★ {meta.get('rating', 4.8)}",
-            font=fonte(12, "bold"),
-            text_color=AMBER,
-        ).pack(side="right")
+            canvas.tag_bind(item_rot, "<Enter>", lambda _e, ii=info_item: (canvas.itemconfigure(ii["bg"], image=ii["ph_bg_h"]), canvas.itemconfigure(ii["btn_rot"], image=ii["cur_rot_h"]), canvas.configure(cursor="hand2")))
+            canvas.tag_bind(item_rot, "<Leave>", lambda _e, ii=info_item: (canvas.itemconfigure(ii["btn_rot"], image=ii["cur_rot_n"]), canvas.configure(cursor="")))
+            canvas.tag_bind(item_rot, "<Button-1>", lambda _e, l=local, ii=info_item: self._alternar_roteiro_explorar_canvas(canvas, l, ii))
 
-        ctk.CTkLabel(corpo, text=local["nome"], font=fonte(16, "bold"), text_color=TEXT_EXPLORAR).pack(anchor="w", pady=(0, 4))
+            canvas.tag_bind(item_det, "<Enter>", lambda _e, ii=info_item, ih=ph_det_h: (canvas.itemconfigure(ii["bg"], image=ii["ph_bg_h"]), canvas.itemconfigure(ii["btn_det"], image=ih), canvas.configure(cursor="hand2")))
+            canvas.tag_bind(item_det, "<Leave>", lambda _e, ii=info_item, in_=ph_det_n: (canvas.itemconfigure(ii["btn_det"], image=in_), canvas.configure(cursor="")))
+            canvas.tag_bind(item_det, "<Button-1>", lambda _e, l=local: self.mostrar_detalhes(l, voltar=self.mostrar_explorar))
 
-        preco = rotulo_preco(local.get("preco"))
-        ctk.CTkLabel(
-            corpo,
-            text=preco,
-            font=fonte(12, "bold"),
-            text_color=TEXT_EXPLORAR,
-        ).pack(anchor="w", pady=(0, 14))
-
-        botoes = ctk.CTkFrame(corpo, fg_color="transparent")
-        botoes.pack(side="bottom", fill="x")
-
-        presente = self._no_roteiro(local)
-        btn_it = ctk.CTkButton(
-            botoes,
-            text=t("btn_no_roteiro") if presente else t("btn_add_roteiro"),
-            height=36,
-            corner_radius=8,
-            fg_color=TERTIARY_CONTAINER if presente else PRIMARY_BTN,
-            hover_color=TERTIARY if presente else PRIMARY_HOVER,
-            text_color="#FFFFFF",
-            font=fonte(12, "bold"),
-        )
-        btn_it.configure(command=lambda l=local, b=btn_it: self.alternar_roteiro_btn(l, b, estilo="card"))
-        btn_it.pack(side="left", fill="x", expand=True, padx=(0, 6))
-
-        ctk.CTkButton(
-            botoes,
-            text=t("btn_detalhes"),
-            height=36,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            hover_color=BTN_SECONDARY_HOVER,
-            text_color=TEXT_EXPLORAR,
-            font=fonte(12, "bold"),
-            command=lambda l=local: self.mostrar_detalhes(l, voltar=self.mostrar_explorar),
-        ).pack(side="right")
-
-        for w in (card, lbl_img, corpo):
-            w.bind("<Button-1>", lambda _e, l=local: self.mostrar_detalhes(l, voltar=self.mostrar_explorar))
+        canvas._reposicionar(w_vis, recriar_se_mudar=False)
 
     def _criar_estado_vazio(self, master):
         vazio = ctk.CTkFrame(master, fg_color="transparent")
         vazio.pack(pady=60)
         ctk.CTkLabel(vazio, text="🔎", font=fonte(42), text_color=TEXT_EXPLORAR).pack(pady=(0, 6))
-        ctk.CTkLabel(vazio, text=t("vazio_titulo"), font=fonte(18, "bold"), text_color=TEXT_EXPLORAR).pack(pady=(0, 4))
+        ctk.CTkLabel(vazio, text=t("vazio_titulo"), font=fonte_titulo(18, "bold"), text_color=TEXT_EXPLORAR).pack(pady=(0, 4))
         ctk.CTkLabel(
             vazio,
             text=t("vazio_subtitulo"),
             font=fonte(13),
             text_color=TEXT_EXPLORAR,
         ).pack()
-        ctk.CTkButton(
+        self._criar_botao_degrade(
             vazio,
-            text=t("vazio_btn_limpar"),
-            height=36,
-            corner_radius=8,
-            fg_color=PRIMARY_BTN,
-            hover_color=PRIMARY_HOVER,
-            text_color="#FFFFFF",
+            t("vazio_btn_limpar"),
+            180,
+            38,
+            estilo="primary",
+            raio=10,
             command=self._resetar_filtros,
         ).pack(pady=(16, 0))
 
@@ -1157,7 +1582,8 @@ class BelemNaMaoApp(ctk.CTk):
         self.f_categoria = "Todas"
         self.f_preco = "Qualquer"
         self.f_bairro = "Todos"
-        self.seg_preco.set(traduzir_preco_filtro("Qualquer"))
+        for chave_p, btn in getattr(self, "preco_botoes", {}).items():
+            self._atualizar_botao_degrade(btn, estilo="primary" if chave_p == "Qualquer" else "glass")
         self.menu_bairro.set(t("filtro_todos_bairros"))
         self._selecionar_categoria_chip("Todas")
 
@@ -1174,7 +1600,7 @@ class BelemNaMaoApp(ctk.CTk):
         meta = METADADOS_LOCAIS.get(local.get("id", ""), {})
         loc_t = traduzir_local(local, meta)
 
-        rolagem = ctk.CTkScrollableFrame(self.conteudo, fg_color="transparent", corner_radius=0)
+        rolagem = self._criar_rolagem_com_degrade()
         rolagem.pack(fill="both", expand=True)
 
         inner = ctk.CTkFrame(rolagem, fg_color="transparent")
@@ -1187,18 +1613,13 @@ class BelemNaMaoApp(ctk.CTk):
         bc_frame = ctk.CTkFrame(top_bar, fg_color="transparent")
         bc_frame.pack(side="left")
 
-        ctk.CTkButton(
+        self._criar_botao_degrade(
             bc_frame,
-            text=t("btn_voltar"),
-            width=76,
-            height=32,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            text_color=BTN_SECONDARY_TEXT,
-            hover_color=BTN_SECONDARY_HOVER,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            font=fonte(12, "bold"),
+            t("btn_voltar"),
+            86,
+            34,
+            estilo="glass",
+            raio=9,
             command=voltar,
         ).pack(side="left", padx=(0, 12))
 
@@ -1213,32 +1634,24 @@ class BelemNaMaoApp(ctk.CTk):
         acoes_topo = ctk.CTkFrame(top_bar, fg_color="transparent")
         acoes_topo.pack(side="right")
 
-        ctk.CTkButton(
+        self._criar_botao_degrade(
             acoes_topo,
-            text=t("btn_compartilhar"),
-            height=32,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            text_color=BTN_SECONDARY_TEXT,
-            hover_color=BTN_SECONDARY_HOVER,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            font=fonte(12),
+            t("btn_compartilhar"),
+            124,
+            34,
+            estilo="glass",
+            raio=9,
             command=lambda: self._toast(t("toast_compartilhar")),
         ).pack(side="left", padx=(0, 8))
 
         presente = self._no_roteiro(local)
-        btn_fav = ctk.CTkButton(
+        btn_fav = self._criar_botao_degrade(
             acoes_topo,
-            text=t("btn_salvo_roteiro") if presente else t("btn_salvar_fav"),
-            height=32,
-            corner_radius=8,
-            fg_color=TERTIARY_FIXED if presente else BTN_SECONDARY_BG,
-            text_color=ON_TERTIARY_FIXED if presente else BTN_SECONDARY_TEXT,
-            hover_color=BTN_SECONDARY_HOVER,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            font=fonte(12, "bold"),
+            t("btn_salvo_roteiro") if presente else t("btn_salvar_fav"),
+            164,
+            34,
+            estilo="success" if presente else "glass",
+            raio=9,
         )
         btn_fav.configure(command=lambda l=local, b=btn_fav: self.alternar_roteiro_btn(l, b, estilo="fav"))
         btn_fav.pack(side="left")
@@ -1249,7 +1662,7 @@ class BelemNaMaoApp(ctk.CTk):
         galeria.grid_columnconfigure(0, weight=7, uniform="gal")
         galeria.grid_columnconfigure(1, weight=4, uniform="gal")
 
-        img_principal = obter_imagem_processada(local.get("id", ""), 680, 360, raio=12)
+        img_principal = obter_imagem_processada(local.get("id", ""), 680, 360, raio=16, gradiente_base=True)
         lbl_p = ctk.CTkLabel(galeria, text="", image=img_principal)
         lbl_p.grid(row=0, column=0, padx=(0, 8), sticky="nsew")
 
@@ -1259,12 +1672,12 @@ class BelemNaMaoApp(ctk.CTk):
         id_sec_1 = "feliz-lusitania-2" if local.get("id") == "feliz-lusitania" else (
             "bistro-guajara-noturno" if local.get("id") == "estacao-das-docas" else "estacao-das-docas"
         )
-        img_sec_1 = obter_imagem_processada(id_sec_1, 380, 172, raio=12)
+        img_sec_1 = obter_imagem_processada(id_sec_1, 380, 172, raio=16)
         lbl_s1 = ctk.CTkLabel(sec_box, text="", image=img_sec_1)
         lbl_s1.pack(fill="x", pady=(0, 8))
 
         id_sec_2 = "feliz-lusitania-3" if local.get("id") == "feliz-lusitania" else "ver-o-peso"
-        img_sec_2 = obter_imagem_processada(id_sec_2, 380, 172, raio=12)
+        img_sec_2 = obter_imagem_processada(id_sec_2, 380, 172, raio=16)
         lbl_s2 = ctk.CTkLabel(sec_box, text="", image=img_sec_2)
         lbl_s2.pack(fill="x")
 
@@ -1275,7 +1688,7 @@ class BelemNaMaoApp(ctk.CTk):
         tags_line = ctk.CTkFrame(cab_detalhes, fg_color="transparent")
         tags_line.pack(anchor="w", pady=(0, 6))
 
-        tag1 = ctk.CTkFrame(tags_line, fg_color=TAG_BG, corner_radius=6, border_width=1, border_color=TAG_BORDER)
+        tag1 = ctk.CTkFrame(tags_line, fg_color=TAG_BG, corner_radius=10, border_width=1, border_color=TAG_BORDER)
         tag1.pack(side="left", padx=(0, 6))
         ctk.CTkLabel(
             tag1,
@@ -1286,7 +1699,7 @@ class BelemNaMaoApp(ctk.CTk):
             pady=3,
         ).pack()
 
-        tag2 = ctk.CTkFrame(tags_line, fg_color=PANEL_SUBTLE, corner_radius=6, border_width=1, border_color=LINE)
+        tag2 = ctk.CTkFrame(tags_line, fg_color=CARD_GLASS, corner_radius=10, border_width=1, border_color=LINE)
         tag2.pack(side="left", padx=(0, 6))
         ctk.CTkLabel(
             tag2,
@@ -1297,7 +1710,7 @@ class BelemNaMaoApp(ctk.CTk):
             pady=3,
         ).pack()
 
-        ctk.CTkLabel(cab_detalhes, text=local["nome"], font=fonte(28, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
+        ctk.CTkLabel(cab_detalhes, text=local["nome"], font=fonte_titulo(28, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
         ctk.CTkLabel(
             cab_detalhes,
             text=f"📍 {loc_t.get('endereco', local.get('endereco', 'Belém, Pará'))}",
@@ -1315,13 +1728,13 @@ class BelemNaMaoApp(ctk.CTk):
         col_esq = ctk.CTkFrame(grid_conteudo, fg_color="transparent")
         col_esq.grid(row=0, column=0, padx=(0, 16), sticky="nsew")
 
-        bloco_sobre = ctk.CTkFrame(col_esq, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
+        bloco_sobre = ctk.CTkFrame(col_esq, fg_color=CARD_GLASS, corner_radius=16, border_width=1, border_color=LINE)
         bloco_sobre.pack(fill="x", pady=(0, 16))
 
         bs_inner = ctk.CTkFrame(bloco_sobre, fg_color="transparent")
         bs_inner.pack(fill="both", expand=True, padx=22, pady=18)
 
-        ctk.CTkLabel(bs_inner, text=t("detalhes_sobre_titulo"), font=fonte(18, "bold"), text_color=TEXT_TITLE).pack(
+        ctk.CTkLabel(bs_inner, text=t("detalhes_sobre_titulo"), font=fonte_titulo(18, "bold"), text_color=TEXT_TITLE).pack(
             anchor="w", pady=(0, 8)
         )
         ctk.CTkLabel(
@@ -1342,7 +1755,7 @@ class BelemNaMaoApp(ctk.CTk):
             wraplength=640,
         ).pack(anchor="w")
 
-        ctk.CTkLabel(col_esq, text=t("detalhes_destaques_titulo"), font=fonte(18, "bold"), text_color=TEXT_TITLE).pack(
+        ctk.CTkLabel(col_esq, text=t("detalhes_destaques_titulo"), font=fonte_titulo(18, "bold"), text_color=TEXT_TITLE).pack(
             anchor="w", pady=(6, 10)
         )
 
@@ -1352,7 +1765,7 @@ class BelemNaMaoApp(ctk.CTk):
 
         itens_pq = loc_t.get("destaques_cards", [])
         for i, (ic, tit, desc) in enumerate(itens_pq[:4]):
-            c_pq = ctk.CTkFrame(grid_destaques_detalhe, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
+            c_pq = ctk.CTkFrame(grid_destaques_detalhe, fg_color=CARD_GLASS, corner_radius=16, border_width=1, border_color=LINE)
             c_pq.grid(row=i // 2, column=i % 2, padx=4, pady=4, sticky="nsew")
 
             cpq_inner = ctk.CTkFrame(c_pq, fg_color="transparent")
@@ -1371,7 +1784,7 @@ class BelemNaMaoApp(ctk.CTk):
         col_dir = ctk.CTkFrame(grid_conteudo, fg_color="transparent")
         col_dir.grid(row=0, column=1, sticky="nsew")
 
-        card_planejamento = ctk.CTkFrame(col_dir, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
+        card_planejamento = ctk.CTkFrame(col_dir, fg_color=CARD_GLASS, corner_radius=16, border_width=1, border_color=LINE)
         card_planejamento.pack(fill="x", pady=(0, 16))
 
         cp_inner = ctk.CTkFrame(card_planejamento, fg_color="transparent")
@@ -1382,7 +1795,7 @@ class BelemNaMaoApp(ctk.CTk):
 
         ctk.CTkLabel(cp_topo, text=t("detalhes_ingresso"), font=fonte(10, "bold"), text_color=TEXT_MUTED).pack(anchor="w")
         preco_val = loc_t.get("preco_tag", rotulo_preco(local.get("preco")))
-        ctk.CTkLabel(cp_topo, text=preco_val, font=fonte(20, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
+        ctk.CTkLabel(cp_topo, text=preco_val, font=fonte_titulo(20, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
 
         status_box = ctk.CTkFrame(cp_inner, fg_color=TERTIARY_FIXED, corner_radius=8)
         status_box.pack(fill="x", pady=(0, 12))
@@ -1411,32 +1824,26 @@ class BelemNaMaoApp(ctk.CTk):
         ).pack(anchor="w")
 
         presente = self._no_roteiro(local)
-        self.btn_acao_detalhe = ctk.CTkButton(
+        self.btn_acao_detalhe = self._criar_botao_degrade(
             cp_inner,
-            text=t("detalhes_salvo_roteiro") if presente else t("detalhes_add_roteiro"),
-            height=44,
-            corner_radius=8,
-            fg_color=TERTIARY_CONTAINER if presente else PRIMARY_BTN,
-            hover_color=TERTIARY if presente else PRIMARY_HOVER,
-            text_color="#FFFFFF",
-            font=fonte(14, "bold"),
+            t("detalhes_salvo_roteiro") if presente else t("detalhes_add_roteiro"),
+            290,
+            44,
+            estilo="success" if presente else "primary",
+            raio=10,
         )
         self.btn_acao_detalhe.configure(
             command=lambda l=local: self.alternar_roteiro_btn(l, self.btn_acao_detalhe, estilo="detalhe")
         )
         self.btn_acao_detalhe.pack(fill="x", pady=(0, 10))
 
-        ctk.CTkButton(
+        self._criar_botao_degrade(
             cp_inner,
-            text=t("detalhes_maps"),
-            height=38,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            hover_color=BTN_SECONDARY_HOVER,
-            text_color=BTN_SECONDARY_TEXT,
-            font=fonte(12, "bold"),
+            t("detalhes_maps"),
+            290,
+            38,
+            estilo="glass",
+            raio=10,
             command=lambda: webbrowser.open(f"https://maps.google.com/?q={local['nome']}+Belem"),
         ).pack(fill="x", pady=(0, 14))
 
@@ -1455,318 +1862,463 @@ class BelemNaMaoApp(ctk.CTk):
             ctk.CTkLabel(r, text=txt, font=fonte(11), text_color=TEXT_MUTED).pack(side="left")
 
     # ==================================================================
-    # 5. Tela Meu Roteiro (Redesign Clean, 3 KPIs, Timeline Conectada e Mapa)
+    # 5. Tela Meu Roteiro (Degradê Home + Glassmorphism RGBA sem "Sobras")
     # ==================================================================
     def mostrar_roteiro(self):
         self._limpar_conteudo()
         self._marcar_aba_ativa("roteiro")
 
-        rolagem = ctk.CTkScrollableFrame(self.conteudo, fg_color="transparent", corner_radius=0)
-        rolagem.pack(fill="both", expand=True)
+        modo = "light" if ctk.get_appearance_mode().lower() == "light" else "dark"
+        bg_fallback = "#F8FAFC" if modo == "light" else "#060b14"
+        bg_glass_inner = "#FFFFFF" if modo == "light" else "#131b2d"
 
-        inner = ctk.CTkFrame(rolagem, fg_color="transparent")
-        inner.pack(fill="x", padx=32, pady=(20, 44))
+        tela_rot = ctk.CTkFrame(self.conteudo, fg_color=bg_fallback, corner_radius=0)
+        tela_rot.pack(fill="both", expand=True)
 
-        # Cabeçalho + Ações
-        topo_roteiro = ctk.CTkFrame(inner, fg_color="transparent")
-        topo_roteiro.pack(fill="x", pady=(0, 18))
+        canvas = tk.Canvas(tela_rot, highlightthickness=0, bd=0, bg=bg_fallback)
+        scrollbar = ctk.CTkScrollbar(tela_rot, orientation="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
 
-        esq_r = ctk.CTkFrame(topo_roteiro, fg_color="transparent")
-        esq_r.pack(side="left")
+        try:
+            escala = max(1.0, float(self._get_window_scaling()))
+        except Exception:
+            escala = 1.0
 
-        tag_r = ctk.CTkFrame(esq_r, fg_color=TAG_BG, corner_radius=6, border_width=1, border_color=TAG_BORDER)
-        tag_r.pack(anchor="w", pady=(0, 4))
-        ctk.CTkLabel(tag_r, text=t("roteiro_tag"), font=fonte(10, "bold"), text_color=TAG_TEXT, padx=8, pady=2).pack()
+        win_w = max(960, self.winfo_width() or int(1280 * escala))
+        win_h = max(580, (self.winfo_height() - int(102 * escala)) or int(700 * escala))
 
-        ctk.CTkLabel(esq_r, text=t("roteiro_titulo"), font=fonte(28, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
-        ctk.CTkLabel(
-            esq_r,
-            text=t("roteiro_subtitulo"),
-            font=fonte(13),
-            text_color=TEXT_MUTED,
-        ).pack(anchor="w")
+        canvas._bg_photo = None
+        canvas._bg_size = (0, 0)
+        canvas._resize_job = None
+        canvas._rot_photos = []
+        canvas._layout_w = 0
+        canvas._escala = escala
+        canvas._modo = modo
 
-        acoes_r = ctk.CTkFrame(topo_roteiro, fg_color="transparent")
-        acoes_r.pack(side="right", pady=8)
+        bg_pil = obter_fundo_degrade_inicio(win_w, win_h, modo=modo)
+        canvas._bg_photo = ImageTk.PhotoImage(bg_pil)
+        canvas._bg_size = (win_w, win_h)
+        bg_item = canvas.create_image(0, 0, anchor="nw", image=canvas._bg_photo)
 
-        ctk.CTkButton(
-            acoes_r,
-            text=t("btn_otimizar_ia"),
-            height=38,
-            corner_radius=8,
-            fg_color=PRIMARY_BTN,
-            hover_color=PRIMARY_HOVER,
-            text_color="#FFFFFF",
-            font=fonte(12, "bold"),
-            command=self._otimizar_roteiro_ia,
-        ).pack(side="left", padx=(0, 8))
+        def _sync_bg_y(*_args):
+            canvas.coords(bg_item, 0, canvas.canvasy(0))
+            canvas.tag_lower(bg_item)
 
-        ctk.CTkButton(
-            acoes_r,
-            text=t("btn_salvar"),
-            height=38,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            hover_color=BTN_SECONDARY_HOVER,
-            text_color=BTN_SECONDARY_TEXT,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            font=fonte(12, "bold"),
-            command=self._confirmar_salvamento_banco,
-        ).pack(side="left", padx=(0, 8))
+        def _on_yscroll(*args):
+            scrollbar.set(*args)
+            _sync_bg_y()
 
-        ctk.CTkButton(
-            acoes_r,
-            text=t("btn_limpar"),
-            height=38,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            hover_color=("#FEE2E2", "#4C0519"),
-            text_color=ERROR,
-            font=fonte(12, "bold"),
-            command=self._confirmar_limpar_roteiro,
-        ).pack(side="left")
+        canvas.configure(yscrollcommand=_on_yscroll)
 
-        # --- 1. Três Cards Superiores (Grid de 3 Colunas Equilibradas) ---
-        strip_metricas = ctk.CTkFrame(inner, fg_color="transparent")
-        strip_metricas.pack(fill="x", pady=(0, 24))
-        strip_metricas.grid_columnconfigure((0, 1, 2), weight=1, uniform="met_r")
+        def _on_mousewheel(event):
+            if self.aba_atual == "roteiro" and canvas.winfo_exists():
+                canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+                _sync_bg_y()
 
-        total_paradas = len(self.roteiro)
-        if total_paradas == 0:
-            metricas = [
-                ("⏱️", t("kpi_duracao"), "0h", ("#E0F2FE", "#0C4A6E")),
-                ("📍", t("kpi_paradas"), t("kpi_paradas_zero"), ("#E0E7FF", "#1E1B4B")),
-                ("💰", t("kpi_gasto"), "R$ 0", ("#D1FAE5", "#064E3B")),
-            ]
-        else:
-            metricas = [
-                ("⏱️", t("kpi_duracao"), t("kpi_duracao_val", h=total_paradas * 2), ("#E0F2FE", "#0C4A6E")),
-                ("📍", t("kpi_paradas"), t("kpi_paradas_val", n=total_paradas), ("#E0E7FF", "#1E1B4B")),
-                ("💰", t("kpi_gasto"), t("kpi_gasto_val", v=total_paradas * 15), ("#D1FAE5", "#064E3B")),
-            ]
+        canvas.bind("<MouseWheel>", _on_mousewheel)
+        self.bind_all("<MouseWheel>", _on_mousewheel, add="+")
 
-        borda_kpi = ("#E2E8F0", "#1E293B")
-        for i, (ic, tit, val, badge_bg) in enumerate(metricas):
-            c_m = ctk.CTkFrame(strip_metricas, fg_color=PANEL, corner_radius=12, border_width=1, border_color=borda_kpi)
-            c_m.grid(row=0, column=i, padx=(0 if i == 0 else 7, 0 if i == 2 else 7), sticky="nsew")
+        # Fontes Tk proporcionais ao DPI
+        f_tit_rot = tkfont.Font(family=FONT_TITULO, size=-int(26 * escala), weight="bold")
+        f_kpi_lbl = tkfont.Font(family=FONT_CORPO, size=-int(10 * escala), weight="bold")
+        f_kpi_val = tkfont.Font(family=FONT_TITULO, size=-int(18 * escala), weight="bold")
+        f_turno = tkfont.Font(family=FONT_TITULO, size=-int(16 * escala), weight="bold")
+        f_conn = tkfont.Font(family=FONT_CORPO, size=-int(11 * escala), weight="normal")
+        f_alm_tag = tkfont.Font(family=FONT_CORPO, size=-int(10 * escala), weight="bold")
+        f_alm_tit = tkfont.Font(family=FONT_TITULO, size=-int(14 * escala), weight="bold")
+        f_alm_desc = tkfont.Font(family=FONT_CORPO, size=-int(12 * escala), weight="normal")
+        f_num = tkfont.Font(family=FONT_CORPO, size=-int(13 * escala), weight="bold")
+        f_side_tit = tkfont.Font(family=FONT_TITULO, size=-int(15 * escala), weight="bold")
+        f_side_pill = tkfont.Font(family=FONT_CORPO, size=-int(10 * escala), weight="bold")
+        f_side_seq = tkfont.Font(family=FONT_CORPO, size=-int(11 * escala), weight="bold")
 
-            cm_in = ctk.CTkFrame(c_m, fg_color="transparent")
-            cm_in.pack(fill="both", expand=True, padx=18, pady=16)
+        cor_tit = "#0F172A" if modo == "light" else "#FFFFFF"
+        cor_muted = "#475569" if modo == "light" else "#CBD5E1"
+        cor_cyan = "#0284C7" if modo == "light" else "#38bdf8"
+        cor_amber = "#B45309" if modo == "light" else "#FBBF24"
+        cor_rail = "#CBD5E1" if modo == "light" else "#263044"
 
-            t_row = ctk.CTkFrame(cm_in, fg_color="transparent")
-            t_row.pack(fill="x")
-            ctk.CTkLabel(t_row, text=tit.upper(), font=fonte(11, "bold"), text_color=TEXT_MUTED).pack(
-                side="left", anchor="n", pady=(4, 0)
+        def _renderizar_roteiro_canvas(w_vis: int):
+            w_vis = max(860, int(w_vis))
+            canvas._layout_w = w_vis
+
+            # Remove todos os itens dinâmicos mantendo apenas bg_item
+            for item_id in canvas.find_all():
+                if item_id != bg_item:
+                    canvas.delete(item_id)
+            for child in list(canvas.winfo_children()):
+                child.destroy()
+            canvas._rot_photos.clear()
+
+            pad_x = int(28 * escala)
+            content_w = w_vis - pad_x * 2
+            y_cur = int(18 * escala)
+
+            # --- A. Cabeçalho Limpo (sem eyebrow nem subtítulo) + 3 Botões RGBA ---
+            item_tit = canvas.create_text(pad_x, y_cur + int(19 * escala), text=t("roteiro_titulo"), font=f_tit_rot, fill=cor_tit, anchor="w")
+
+            bw_ia, bw_sav, bw_lim = int(156 * escala), int(96 * escala), int(86 * escala)
+            bh_top = int(36 * escala)
+            bgap = int(8 * escala)
+            r_btn = int(10 * escala)
+
+            def _make_btn(txt, bw, bh, estilo, cb, x_pos, y_pos, r=r_btn):
+                ph_n = ImageTk.PhotoImage(obter_pil_botao_acao(txt, bw, bh, estilo, False, modo, r))
+                ph_h = ImageTk.PhotoImage(obter_pil_botao_acao(txt, bw, bh, estilo, True, modo, r))
+                canvas._rot_photos.extend([ph_n, ph_h])
+                bid = canvas.create_image(x_pos, y_pos, anchor="nw", image=ph_n)
+                canvas.tag_bind(bid, "<Enter>", lambda _e, i=bid, ih=ph_h: (canvas.itemconfigure(i, image=ih), canvas.configure(cursor="hand2")))
+                canvas.tag_bind(bid, "<Leave>", lambda _e, i=bid, in_=ph_n: (canvas.itemconfigure(i, image=in_), canvas.configure(cursor="")))
+                canvas.tag_bind(bid, "<Button-1>", lambda _e, fn=cb: fn())
+                return bid
+
+            x_lim = w_vis - pad_x - bw_lim
+            x_sav = x_lim - bgap - bw_sav
+            x_ia = x_sav - bgap - bw_ia
+            _make_btn(t("btn_otimizar_ia"), bw_ia, bh_top, "primary", self._otimizar_roteiro_ia, x_ia, y_cur)
+            _make_btn(t("btn_salvar"), bw_sav, bh_top, "glass", self._confirmar_salvamento_banco, x_sav, y_cur)
+            _make_btn(t("btn_limpar"), bw_lim, bh_top, "danger", self._confirmar_limpar_roteiro, x_lim, y_cur)
+
+            y_cur += int(52 * escala)
+
+            # --- B. Três KPIs Horizontais em Glassmorphism ---
+            total_paradas = len(self.roteiro)
+            if total_paradas == 0:
+                metricas = [
+                    ("⏱️", t("kpi_duracao"), "0h", "#0C4A6E" if modo == "dark" else "#E0F2FE"),
+                    ("📍", t("kpi_paradas"), t("kpi_paradas_zero"), "#1E1B4B" if modo == "dark" else "#E0E7FF"),
+                    ("💰", t("kpi_gasto"), "R$ 0", "#064E3B" if modo == "dark" else "#D1FAE5"),
+                ]
+            else:
+                metricas = [
+                    ("⏱️", t("kpi_duracao"), t("kpi_duracao_val", h=total_paradas * 2), "#0C4A6E" if modo == "dark" else "#E0F2FE"),
+                    ("📍", t("kpi_paradas"), t("kpi_paradas_val", n=total_paradas), "#1E1B4B" if modo == "dark" else "#E0E7FF"),
+                    ("💰", t("kpi_gasto"), t("kpi_gasto_val", v=total_paradas * 15), "#064E3B" if modo == "dark" else "#D1FAE5"),
+                ]
+
+            kpi_gap = int(14 * escala)
+            kpi_w = (content_w - 2 * kpi_gap) // 3
+            kpi_h = int(66 * escala)
+            for idx_k, (ic, tit_k, val_k, _bg_k) in enumerate(metricas):
+                kx = pad_x + idx_k * (kpi_w + kpi_gap)
+                ph_kpi = ImageTk.PhotoImage(obter_pil_painel_glass(kpi_w, kpi_h, raio=14, modo=modo))
+                canvas._rot_photos.append(ph_kpi)
+                canvas.create_image(kx, y_cur, anchor="nw", image=ph_kpi)
+                canvas.create_text(kx + int(22 * escala), y_cur + kpi_h // 2, text=ic, font=f_turno, fill=cor_tit, anchor="w")
+                canvas.create_text(kx + int(56 * escala), y_cur + int(21 * escala), text=tit_k.upper(), font=f_kpi_lbl, fill=cor_muted, anchor="w")
+                canvas.create_text(kx + int(56 * escala), y_cur + int(44 * escala), text=val_k, font=f_kpi_val, fill=cor_tit, anchor="w")
+
+            y_cur += kpi_h + int(20 * escala)
+
+            # Estado vazio
+            if not self.roteiro:
+                vazio_h = int(260 * escala)
+                ph_vaz = ImageTk.PhotoImage(obter_pil_painel_glass(content_w, vazio_h, raio=16, modo=modo))
+                canvas._rot_photos.append(ph_vaz)
+                canvas.create_image(pad_x, y_cur, anchor="nw", image=ph_vaz)
+                cx_v = pad_x + content_w // 2
+                canvas.create_text(cx_v, y_cur + int(64 * escala), text="🗺️", font=f_tit_rot, fill=cor_tit)
+                canvas.create_text(cx_v, y_cur + int(112 * escala), text=t("roteiro_vazio_titulo"), font=f_kpi_val, fill=cor_tit)
+                canvas.create_text(cx_v, y_cur + int(144 * escala), text=t("roteiro_vazio_desc"), font=f_alm_desc, fill=cor_muted)
+                _make_btn(t("roteiro_vazio_btn"), int(220 * escala), int(40 * escala), "primary", self.mostrar_explorar, cx_v - int(110 * escala), y_cur + int(182 * escala))
+                canvas.configure(scrollregion=(0, 0, w_vis, max(win_h, y_cur + vazio_h + int(32 * escala))))
+                _sync_bg_y()
+                return
+
+            # --- C. Grid 68% / 32% ---
+            col_gap = int(20 * escala)
+            left_w = int((content_w - col_gap) * 0.68)
+            right_w = content_w - col_gap - left_w
+            x_left = pad_x
+            x_right = pad_x + left_w + col_gap
+
+            y_left = y_cur
+            y_right = y_cur
+
+            rail_w = int(38 * escala)
+            rail_cx = x_left + rail_w // 2
+            card_x = x_left + rail_w + int(12 * escala)
+            card_w = left_w - rail_w - int(12 * escala)
+            card_h = int(152 * escala)
+
+            def _desenhar_parada(local: Dict[str, Any], indice: int, horario: str, linha_abaixo: bool):
+                nonlocal y_left
+                meta = METADADOS_LOCAIS.get(local.get("id", ""), {})
+                loc_t = traduzir_local(local, meta)
+                loc_dur = f"📍 {local['bairro']}  •  {loc_t.get('duracao', local.get('duracao', '2h'))}"
+                desc_curta = loc_t.get("subtitulo") or loc_t.get("descricao", local["descricao"])
+                if len(desc_curta) > 130:
+                    desc_curta = desc_curta[:127].rstrip() + "..."
+
+                # Rail vertical + badge numérico #ff5c38
+                badge_s = int(32 * escala)
+                by_top = y_left + int(14 * escala)
+                if indice > 1:
+                    canvas.create_line(rail_cx, y_left, rail_cx, by_top, fill=cor_rail, width=2)
+                if linha_abaixo:
+                    canvas.create_line(rail_cx, by_top + badge_s, rail_cx, y_left + card_h + int(8 * escala), fill=cor_rail, width=2)
+
+                ph_badge = ImageTk.PhotoImage(obter_pil_botao_acao(str(indice), badge_s, badge_s, "primary", False, modo, 10))
+                canvas._rot_photos.append(ph_badge)
+                canvas.create_image(rail_cx - badge_s // 2, by_top, anchor="nw", image=ph_badge)
+
+                # Card Glassmorphism da Parada (normal & hover)
+                pil_n = obter_pil_card_parada_roteiro(local.get("id", ""), local["nome"], horario, loc_dur, desc_curta, card_w, card_h, False, modo)
+                pil_h = obter_pil_card_parada_roteiro(local.get("id", ""), local["nome"], horario, loc_dur, desc_curta, card_w, card_h, True, modo)
+                ph_n = ImageTk.PhotoImage(pil_n)
+                ph_h = ImageTk.PhotoImage(pil_h)
+                canvas._rot_photos.extend([ph_n, ph_h])
+                cid = canvas.create_image(card_x, y_left, anchor="nw", image=ph_n)
+
+                # Botões compactos Ver Guia e X no topo direito do card
+                vg_w, vg_h = int(84 * escala), int(28 * escala)
+                rm_w = int(28 * escala)
+                bx_rm = card_x + card_w - int(14 * escala) - rm_w
+                bx_vg = bx_rm - int(6 * escala) - vg_w
+                by_act = y_left + int(14 * escala)
+
+                b_vg = _make_btn(t("btn_ver_guia"), vg_w, vg_h, "glass", lambda l=local: self.mostrar_detalhes(l, voltar=self.mostrar_roteiro), bx_vg, by_act, 8)
+                b_rm = _make_btn("✕", rm_w, vg_h, "danger", lambda lid=local["id"]: self._remover_item_roteiro(lid), bx_rm, by_act, 8)
+
+                canvas.tag_bind(cid, "<Enter>", lambda _e, i=cid, ih=ph_h: (canvas.itemconfigure(i, image=ih), canvas.configure(cursor="hand2")))
+                canvas.tag_bind(cid, "<Leave>", lambda _e, i=cid, in_=ph_n: (canvas.itemconfigure(i, image=in_), canvas.configure(cursor="")))
+                canvas.tag_bind(cid, "<Button-1>", lambda _e, l=local: self.mostrar_detalhes(l, voltar=self.mostrar_roteiro))
+                canvas.tag_raise(b_vg)
+                canvas.tag_raise(b_rm)
+
+                y_left += card_h + int(6 * escala)
+
+            def _desenhar_conector(texto: str):
+                nonlocal y_left
+                ch_conn = int(34 * escala)
+                canvas.create_line(rail_cx, y_left - int(6 * escala), rail_cx, y_left + ch_conn + int(6 * escala), fill=cor_rail, width=2)
+                tw_conn = f_conn.measure(texto) + int(22 * escala)
+                ph_c = ImageTk.PhotoImage(obter_pil_painel_glass(tw_conn, int(26 * escala), raio=10, modo=modo))
+                canvas._rot_photos.append(ph_c)
+                canvas.create_image(card_x, y_left + int(4 * escala), anchor="nw", image=ph_c)
+                canvas.create_text(card_x + int(11 * escala), y_left + int(17 * escala), text=texto, font=f_conn, fill=cor_muted, anchor="w")
+                y_left += ch_conn + int(4 * escala)
+
+            def _desenhar_almoco(linha_abaixo: bool):
+                nonlocal y_left
+                alm_h = int(86 * escala)
+                badge_s = int(32 * escala)
+                by_top = y_left + int(12 * escala)
+                canvas.create_line(rail_cx, y_left - int(6 * escala), rail_cx, by_top, fill=cor_rail, width=2)
+                if linha_abaixo:
+                    canvas.create_line(rail_cx, by_top + badge_s, rail_cx, y_left + alm_h + int(8 * escala), fill=cor_rail, width=2)
+
+                ph_ic = ImageTk.PhotoImage(obter_pil_painel_glass(badge_s, badge_s, raio=16, modo=modo, tint_amber=True))
+                canvas._rot_photos.append(ph_ic)
+                canvas.create_image(rail_cx - badge_s // 2, by_top, anchor="nw", image=ph_ic)
+                canvas.create_text(rail_cx, by_top + badge_s // 2, text="🍽️", font=f_conn, fill=cor_amber)
+
+                ph_alm = ImageTk.PhotoImage(obter_pil_painel_glass(card_w, alm_h, raio=14, modo=modo, tint_amber=True))
+                canvas._rot_photos.append(ph_alm)
+                canvas.create_image(card_x, y_left, anchor="nw", image=ph_alm)
+                canvas.create_text(card_x + int(16 * escala), y_left + int(18 * escala), text=f"✦  {t('almoco_tag')}", font=f_alm_tag, fill=cor_amber, anchor="w")
+                canvas.create_text(card_x + int(16 * escala), y_left + int(40 * escala), text=t("almoco_titulo"), font=f_alm_tit, fill=cor_tit, anchor="w")
+                canvas.create_text(card_x + int(16 * escala), y_left + int(62 * escala), text=t("almoco_desc"), font=f_alm_desc, fill=cor_muted, anchor="w", width=card_w - int(32 * escala))
+                y_left += alm_h + int(10 * escala)
+
+            # Turno da Manhã (sem subtítulo)
+            canvas.create_text(x_left, y_left + int(10 * escala), text=t("turno_manha_titulo"), font=f_turno, fill=cor_tit, anchor="w")
+            y_left += int(28 * escala)
+
+            paradas_manha = self.roteiro[:2]
+            paradas_tarde = self.roteiro[2:]
+            for idx, local in enumerate(paradas_manha, start=1):
+                eh_ultimo_geral = (idx == total_paradas) and not paradas_tarde
+                _desenhar_parada(local, idx, "08:00 – 10:30" if idx == 1 else "10:45 – 12:30", not eh_ultimo_geral)
+                if idx == 1 and len(paradas_manha) > 1:
+                    _desenhar_conector(t("conector_manha"))
+
+            _desenhar_almoco(bool(paradas_tarde))
+
+            if paradas_tarde:
+                canvas.create_text(x_left, y_left + int(10 * escala), text=t("turno_tarde_titulo"), font=f_turno, fill=cor_tit, anchor="w")
+                y_left += int(28 * escala)
+                _desenhar_conector(t("conector_carro"))
+
+                for idx, local in enumerate(paradas_tarde, start=3):
+                    eh_ultimo = idx == total_paradas
+                    horario_tarde = "14:30 – 17:30" if idx == 3 else ("18:30 – 22:00" if idx == 4 else "20:00 – 23:30")
+                    _desenhar_parada(local, idx, horario_tarde, not eh_ultimo)
+                    if not eh_ultimo:
+                        _desenhar_conector(t("conector_tarde"))
+
+            # --- Coluna Direita (Glassmorphism RGBA sem sobras) ---
+            # 1. Traçado da Rota
+            side_pad = int(16 * escala)
+            cover_w = right_w - side_pad * 2
+            cover_h = int(134 * escala)
+
+            nomes_curtos = [loc.get("nome", "").replace("Mercado ", "").replace("Complexo ", "") for loc in self.roteiro]
+            texto_sequencia = "  →  ".join(nomes_curtos[:4])
+            if len(nomes_curtos) > 4:
+                texto_sequencia += f"  (+{len(nomes_curtos) - 4})"
+
+            seq_h = int(42 * escala)
+            rota_h = int(44 * escala) + cover_h + int(10 * escala) + seq_h + int(12 * escala) + int(36 * escala) + int(18 * escala)
+            ph_rota_glass = ImageTk.PhotoImage(obter_pil_painel_glass(right_w, rota_h, raio=16, modo=modo))
+            canvas._rot_photos.append(ph_rota_glass)
+            canvas.create_image(x_right, y_right, anchor="nw", image=ph_rota_glass)
+
+            canvas.create_text(x_right + side_pad, y_right + int(22 * escala), text=t("rota_titulo"), font=f_side_tit, fill=cor_tit, anchor="w")
+
+            sub_pill_txt = t("rota_subtitulo", n=total_paradas)
+            pw_sub = f_side_pill.measure(sub_pill_txt) + int(16 * escala)
+            ph_sub_pill = ImageTk.PhotoImage(obter_pil_painel_glass(pw_sub, int(22 * escala), raio=10, modo=modo))
+            canvas._rot_photos.append(ph_sub_pill)
+            canvas.create_image(x_right + right_w - side_pad - pw_sub, y_right + int(11 * escala), anchor="nw", image=ph_sub_pill)
+            canvas.create_text(x_right + right_w - side_pad - pw_sub // 2, y_right + int(22 * escala), text=sub_pill_txt, font=f_side_pill, fill=cor_cyan)
+
+            # Capa cinematográfica da rota
+            id_capa_rota = self.roteiro[0].get("id", "estacao-das-docas")
+            pil_cover = _carregar_foto_local_crop_2x(id_capa_rota, cover_w * 2, cover_h * 2).resize((cover_w, cover_h), Image.Resampling.LANCZOS)
+            mask_cov = Image.new("L", (cover_w, cover_h), 0)
+            ImageDraw.Draw(mask_cov).rounded_rectangle((0, 0, cover_w - 1, cover_h - 1), radius=int(12 * escala), fill=255)
+            pil_cover.putalpha(mask_cov)
+            ph_cover = ImageTk.PhotoImage(pil_cover)
+            canvas._rot_photos.append(ph_cover)
+            y_cov = y_right + int(42 * escala)
+            canvas.create_image(x_right + side_pad, y_cov, anchor="nw", image=ph_cover)
+
+            y_seq = y_cov + cover_h + int(10 * escala)
+            ph_seq_box = ImageTk.PhotoImage(obter_pil_painel_glass(cover_w, seq_h, raio=10, modo=modo))
+            canvas._rot_photos.append(ph_seq_box)
+            canvas.create_image(x_right + side_pad, y_seq, anchor="nw", image=ph_seq_box)
+            canvas.create_text(
+                x_right + side_pad + int(10 * escala),
+                y_seq + seq_h // 2,
+                text=f"🧭 {texto_sequencia}",
+                font=f_side_seq,
+                fill=cor_cyan,
+                anchor="w",
+                width=cover_w - int(20 * escala),
             )
 
-            ic_badge = ctk.CTkFrame(t_row, width=36, height=36, corner_radius=10, fg_color=badge_bg)
-            ic_badge.pack(side="right")
-            ic_badge.pack_propagate(False)
-            ctk.CTkLabel(ic_badge, text=ic, font=fonte(16)).pack(expand=True)
-
-            ctk.CTkLabel(cm_in, text=val, font=fonte(21, "bold"), text_color=TEXT_TITLE).pack(anchor="w", pady=(8, 0))
-
-        if not self.roteiro:
-            self._criar_roteiro_vazio(inner)
-            return
-
-        # --- 2. Grid Principal: Timeline Clean (Esquerda) + Painel Interativo (Direita) ---
-        grid_rot = ctk.CTkFrame(inner, fg_color="transparent")
-        grid_rot.pack(fill="both", expand=True)
-        grid_rot.grid_columnconfigure(0, weight=63, uniform="rot_cols")
-        grid_rot.grid_columnconfigure(1, weight=37, uniform="rot_cols")
-
-        col_timeline = ctk.CTkFrame(grid_rot, fg_color="transparent")
-        col_timeline.grid(row=0, column=0, padx=(0, 18), sticky="nsew")
-
-        self._criar_divisor_periodo(col_timeline, t("turno_manha_titulo"), t("turno_manha_sub"))
-
-        paradas_manha = self.roteiro[:2]
-        paradas_tarde = self.roteiro[2:]
-        for idx, local in enumerate(paradas_manha, start=1):
-            eh_ultimo_geral = (idx == total_paradas) and not paradas_tarde
-            self._criar_card_timeline_parada(
-                col_timeline,
-                local,
-                idx,
-                horario="08:00 – 10:30" if idx == 1 else "10:45 – 12:30",
-                mostrar_linha_abaixo=not eh_ultimo_geral,
+            rota_query = "/".join(f"{loc['nome']}+Belem+PA".replace(" ", "+") for loc in self.roteiro[:5])
+            url_maps = f"https://www.google.com/maps/dir/{rota_query}" if len(self.roteiro) > 1 else f"https://maps.google.com/?q={self.roteiro[0]['nome']}+Belem"
+            maps_w = min(cover_w, int(220 * escala))
+            _make_btn(
+                t("btn_maps_rota"),
+                maps_w,
+                int(36 * escala),
+                "primary",
+                lambda u=url_maps: webbrowser.open(u),
+                x_right + (right_w - maps_w) // 2,
+                y_seq + seq_h + int(12 * escala),
+                10,
             )
-            if idx == 1 and len(paradas_manha) > 1:
-                self._criar_conector_deslocamento(col_timeline, t("conector_manha"))
+            y_right += rota_h + int(14 * escala)
 
-        self._criar_card_almoco(col_timeline, mostrar_linha_abaixo=bool(paradas_tarde))
+            # 2. Checklist "O que levar no dia" (Glass panel com interior alinhado)
+            card_check = ctk.CTkFrame(canvas, fg_color=bg_glass_inner, bg_color=bg_glass_inner, corner_radius=0, border_width=0)
+            topo_chk = ctk.CTkFrame(card_check, fg_color="transparent")
+            topo_chk.pack(fill="x")
+            ctk.CTkLabel(topo_chk, text=t("checklist_titulo"), font=fonte_titulo(15, "bold"), text_color=TEXT_TITLE).pack(side="left")
 
-        if paradas_tarde:
-            self._criar_divisor_periodo(col_timeline, t("turno_tarde_titulo"), t("turno_tarde_sub"))
-            self._criar_conector_deslocamento(col_timeline, t("conector_carro"))
-
-            for idx, local in enumerate(paradas_tarde, start=3):
-                eh_ultimo = idx == total_paradas
-                horario_tarde = "14:30 – 17:30" if idx == 3 else ("18:30 – 22:00" if idx == 4 else "20:00 – 23:30")
-                self._criar_card_timeline_parada(
-                    col_timeline,
-                    local,
-                    idx,
-                    horario=horario_tarde,
-                    mostrar_linha_abaixo=not eh_ultimo,
-                )
-                if not eh_ultimo:
-                    self._criar_conector_deslocamento(col_timeline, t("conector_tarde"))
-
-        # --- 3. Coluna da Direita: Traçado da Rota, Checklist com Contador e Sugestões ---
-        col_planejamento = ctk.CTkFrame(grid_rot, fg_color="transparent")
-        col_planejamento.grid(row=0, column=1, sticky="nsew")
-
-        # A. Card Traçado da Rota
-        mapa_box = ctk.CTkFrame(col_planejamento, fg_color=PANEL, corner_radius=12, border_width=1, border_color=borda_kpi)
-        mapa_box.pack(fill="x", pady=(0, 16))
-
-        mb_in = ctk.CTkFrame(mapa_box, fg_color="transparent")
-        mb_in.pack(fill="both", expand=True, padx=18, pady=18)
-
-        topo_mapa = ctk.CTkFrame(mb_in, fg_color="transparent")
-        topo_mapa.pack(fill="x")
-        ctk.CTkLabel(topo_mapa, text=t("rota_titulo"), font=fonte(16, "bold"), text_color=TEXT_TITLE).pack(side="left")
-
-        pill_paradas = ctk.CTkFrame(topo_mapa, fg_color=TAG_BG, corner_radius=6, border_width=1, border_color=TAG_BORDER)
-        pill_paradas.pack(side="right")
-        ctk.CTkLabel(
-            pill_paradas,
-            text=t("rota_subtitulo", n=total_paradas),
-            font=fonte(10, "bold"),
-            text_color=TAG_TEXT,
-            padx=8,
-            pady=2,
-        ).pack()
-
-        id_capa_rota = self.roteiro[0].get("id", "estacao-das-docas")
-        img_map_route = obter_imagem_processada(id_capa_rota, 360, 168, raio=10)
-        lbl_img_rota = ctk.CTkLabel(mb_in, text="", image=img_map_route)
-        lbl_img_rota.pack(fill="x", pady=(12, 10))
-
-        # Badge mostrando os pontos conectados em sequência
-        nomes_curtos = [loc.get("nome", "").replace("Mercado ", "").replace("Complexo ", "") for loc in self.roteiro]
-        texto_sequencia = "  →  ".join(nomes_curtos[:4])
-        if len(nomes_curtos) > 4:
-            texto_sequencia += f"  (+{len(nomes_curtos) - 4})"
-
-        box_seq = ctk.CTkFrame(mb_in, fg_color=PANEL_SUBTLE, corner_radius=8, border_width=1, border_color=LINE)
-        box_seq.pack(fill="x", pady=(0, 12))
-        ctk.CTkLabel(
-            box_seq,
-            text=f"🧭 {texto_sequencia}",
-            font=fonte(11, "bold"),
-            text_color=TEXT_BRAND,
-            wraplength=320,
-            justify="left",
-            padx=12,
-            pady=8,
-        ).pack(anchor="w")
-
-        rota_query = "/".join(f"{loc['nome']}+Belem+PA".replace(" ", "+") for loc in self.roteiro[:5])
-        url_maps = f"https://www.google.com/maps/dir/{rota_query}" if len(self.roteiro) > 1 else f"https://maps.google.com/?q={self.roteiro[0]['nome']}+Belem"
-
-        ctk.CTkButton(
-            mb_in,
-            text=t("btn_maps_rota"),
-            height=40,
-            corner_radius=8,
-            fg_color=("#0284C7", "#0EA5E9"),
-            hover_color="#0369A1",
-            text_color="#FFFFFF",
-            font=fonte(12, "bold"),
-            command=lambda u=url_maps: webbrowser.open(u),
-        ).pack(fill="x")
-
-        # B. Card Checklist "O que levar no dia" com Contador Dinâmico
-        card_check = ctk.CTkFrame(col_planejamento, fg_color=PANEL, corner_radius=12, border_width=1, border_color=borda_kpi)
-        card_check.pack(fill="x", pady=(0, 16))
-
-        cc_in = ctk.CTkFrame(card_check, fg_color="transparent")
-        cc_in.pack(fill="both", expand=True, padx=18, pady=18)
-
-        topo_chk = ctk.CTkFrame(cc_in, fg_color="transparent")
-        topo_chk.pack(fill="x")
-        ctk.CTkLabel(topo_chk, text=t("checklist_titulo"), font=fonte(16, "bold"), text_color=TEXT_TITLE).pack(side="left")
-
-        prontos_ini = sum(1 for v in self._checklist_estado if v)
-        pill_prog = ctk.CTkFrame(topo_chk, fg_color=TERTIARY_FIXED, corner_radius=6)
-        pill_prog.pack(side="right")
-        self.lbl_progresso_check = ctk.CTkLabel(
-            pill_prog,
-            text=t("checklist_progresso", prontos=prontos_ini, total=len(self._checklist_estado)),
-            font=fonte(10, "bold"),
-            text_color=ON_TERTIARY_FIXED,
-            padx=8,
-            pady=2,
-        )
-        self.lbl_progresso_check.pack()
-
-        ctk.CTkLabel(cc_in, text=t("checklist_sub"), font=fonte(12), text_color=TEXT_MUTED).pack(anchor="w", pady=(2, 10))
-
-        textos_mochila = [t("check_1"), t("check_2"), t("check_3"), t("check_4")]
-        self._checkbox_widgets: List[ctk.CTkCheckBox] = []
-        for idx_c, txt in enumerate(textos_mochila):
-            chk = ctk.CTkCheckBox(
-                cc_in,
-                text=txt,
-                font=fonte(12),
-                text_color=TEXT,
-                fg_color=PRIMARY_BTN,
-                hover_color=PRIMARY_HOVER,
-                border_color=BTN_SECONDARY_BORDER,
-                corner_radius=5,
-                command=lambda i=idx_c: self._ao_alternar_checklist(i),
+            prontos_ini = sum(1 for v in self._checklist_estado if v)
+            pill_prog = ctk.CTkFrame(topo_chk, fg_color=TERTIARY_FIXED, corner_radius=8)
+            pill_prog.pack(side="right")
+            self.lbl_progresso_check = ctk.CTkLabel(
+                pill_prog,
+                text=t("checklist_progresso", prontos=prontos_ini, total=len(self._checklist_estado)),
+                font=fonte(10, "bold"),
+                text_color=ON_TERTIARY_FIXED,
+                padx=8,
+                pady=2,
             )
-            if self._checklist_estado[idx_c]:
-                chk.select()
-            chk.pack(anchor="w", pady=6)
-            self._checkbox_widgets.append(chk)
+            self.lbl_progresso_check.pack()
+            ctk.CTkLabel(card_check, text=t("checklist_sub"), font=fonte(11), text_color=TEXT_MUTED).pack(anchor="w", pady=(2, 6))
 
-        # C. Bloco "Adicionar Paradas Sugeridas"
-        sugestoes_disponiveis = [
-            loc for loc in self.locais if not self._no_roteiro(loc)
-        ][:4]
-
-        if sugestoes_disponiveis:
-            card_quick = ctk.CTkFrame(col_planejamento, fg_color=PANEL, corner_radius=12, border_width=1, border_color=borda_kpi)
-            card_quick.pack(fill="x")
-
-            cq_in = ctk.CTkFrame(card_quick, fg_color="transparent")
-            cq_in.pack(fill="both", expand=True, padx=18, pady=18)
-
-            ctk.CTkLabel(cq_in, text=t("sugestoes_titulo"), font=fonte(15, "bold"), text_color=TEXT_TITLE).pack(
-                anchor="w", pady=(0, 10)
-            )
-
-            for loc_sug in sugestoes_disponiveis:
-                item_sug = ctk.CTkFrame(cq_in, fg_color=PANEL_SUBTLE, corner_radius=8, border_width=1, border_color=LINE)
-                item_sug.pack(fill="x", pady=4)
-
-                is_in = ctk.CTkFrame(item_sug, fg_color="transparent")
-                is_in.pack(fill="x", padx=12, pady=8)
-
-                txt_box = ctk.CTkFrame(is_in, fg_color="transparent")
-                txt_box.pack(side="left", fill="x", expand=True)
-                ctk.CTkLabel(txt_box, text=loc_sug["nome"], font=fonte(12, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
-                ctk.CTkLabel(txt_box, text=f"📍 {loc_sug.get('bairro', 'Belém')}", font=fonte(11), text_color=TEXT_MUTED).pack(anchor="w")
-
-                ctk.CTkButton(
-                    is_in,
-                    text=t("btn_adicionar_curto"),
-                    width=92,
-                    height=30,
-                    corner_radius=7,
+            textos_mochila = [t("check_1"), t("check_2"), t("check_3"), t("check_4")]
+            self._checkbox_widgets: List[ctk.CTkCheckBox] = []
+            for idx_c, txt in enumerate(textos_mochila):
+                chk = ctk.CTkCheckBox(
+                    card_check,
+                    text=txt,
+                    font=fonte(12),
+                    text_color=TEXT,
                     fg_color=PRIMARY_BTN,
                     hover_color=PRIMARY_HOVER,
-                    text_color="#FFFFFF",
-                    font=fonte(11, "bold"),
-                    command=lambda ls=loc_sug: self._adicionar_sugestao_rapida(ls),
-                ).pack(side="right", padx=(8, 0))
+                    border_color=BTN_SECONDARY_BORDER,
+                    corner_radius=5,
+                    command=lambda i=idx_c: self._ao_alternar_checklist(i),
+                )
+                if self._checklist_estado[idx_c]:
+                    chk.select()
+                chk.pack(anchor="w", pady=4)
+                self._checkbox_widgets.append(chk)
+
+            card_check.update_idletasks()
+            chk_h = card_check.winfo_reqheight() + int(26 * escala)
+            ph_chk_glass = ImageTk.PhotoImage(obter_pil_painel_glass(right_w, chk_h, raio=16, modo=modo))
+            canvas._rot_photos.append(ph_chk_glass)
+            canvas.create_image(x_right, y_right, anchor="nw", image=ph_chk_glass)
+            canvas.create_window(
+                x_right + side_pad,
+                y_right + int(13 * escala),
+                anchor="nw",
+                window=card_check,
+                width=cover_w,
+            )
+            y_right += chk_h + int(14 * escala)
+
+            # 3. Sugestões "+ Adicionar"
+            sugestoes_disponiveis = [loc for loc in self.locais if not self._no_roteiro(loc)][:4]
+            if sugestoes_disponiveis:
+                row_sug_h = int(52 * escala)
+                sug_h = int(46 * escala) + len(sugestoes_disponiveis) * (row_sug_h + int(6 * escala)) + int(10 * escala)
+                ph_sug_glass = ImageTk.PhotoImage(obter_pil_painel_glass(right_w, sug_h, raio=16, modo=modo))
+                canvas._rot_photos.append(ph_sug_glass)
+                canvas.create_image(x_right, y_right, anchor="nw", image=ph_sug_glass)
+                canvas.create_text(x_right + side_pad, y_right + int(22 * escala), text=t("sugestoes_titulo"), font=f_side_tit, fill=cor_tit, anchor="w")
+
+                ys = y_right + int(44 * escala)
+                for loc_sug in sugestoes_disponiveis:
+                    ph_row = ImageTk.PhotoImage(obter_pil_painel_glass(cover_w, row_sug_h, raio=10, modo=modo))
+                    canvas._rot_photos.append(ph_row)
+                    canvas.create_image(x_right + side_pad, ys, anchor="nw", image=ph_row)
+                    canvas.create_text(x_right + side_pad + int(10 * escala), ys + int(17 * escala), text=loc_sug["nome"], font=f_side_seq, fill=cor_tit, anchor="w")
+                    canvas.create_text(x_right + side_pad + int(10 * escala), ys + int(36 * escala), text=f"📍 {loc_sug.get('bairro', 'Belém')}", font=f_side_pill, fill=cor_muted, anchor="w")
+                    _make_btn(
+                        t("btn_adicionar_curto"),
+                        int(82 * escala),
+                        int(28 * escala),
+                        "primary",
+                        lambda ls=loc_sug: self._adicionar_sugestao_rapida(ls),
+                        x_right + right_w - side_pad - int(90 * escala),
+                        ys + (row_sug_h - int(28 * escala)) // 2,
+                        8,
+                    )
+                    ys += row_sug_h + int(6 * escala)
+                y_right += sug_h
+
+            total_h = max(y_left, y_right) + int(28 * escala)
+            canvas.configure(scrollregion=(0, 0, w_vis, max(win_h, total_h)))
+            _sync_bg_y()
+
+        def _atualizar_bg_rot(w_vis: int, h_vis: int):
+            w_vis = max(320, int(w_vis))
+            h_vis = max(240, int(h_vis))
+            if canvas._bg_size != (w_vis, h_vis):
+                novo_bg = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo)
+                canvas._bg_photo = ImageTk.PhotoImage(novo_bg)
+                canvas._bg_size = (w_vis, h_vis)
+                canvas.itemconfigure(bg_item, image=canvas._bg_photo)
+            if abs(w_vis - canvas._layout_w) >= 10:
+                _renderizar_roteiro_canvas(w_vis)
+
+        def _ao_redim_rot(event):
+            if canvas._resize_job is not None:
+                canvas.after_cancel(canvas._resize_job)
+            canvas._resize_job = canvas.after(60, lambda w=event.width, h=event.height: _atualizar_bg_rot(w, h))
+
+        canvas.bind("<Configure>", _ao_redim_rot)
+        _renderizar_roteiro_canvas(win_w)
 
     def _ao_alternar_checklist(self, indice: int):
         if 0 <= indice < len(self._checkbox_widgets):
@@ -1780,36 +2332,46 @@ class BelemNaMaoApp(ctk.CTk):
     def _criar_divisor_periodo(self, master, titulo: str, subtitulo: str):
         divisor = ctk.CTkFrame(master, fg_color="transparent")
         divisor.pack(fill="x", pady=(10, 8))
-        ctk.CTkLabel(divisor, text=titulo, font=fonte(16, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
+        ctk.CTkLabel(divisor, text=titulo, font=fonte_titulo(16, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
         ctk.CTkLabel(divisor, text=subtitulo, font=fonte(12), text_color=TEXT_MUTED).pack(anchor="w")
 
     def _criar_conector_deslocamento(self, master, texto: str):
-        """Conector intermediário discreto alinhado à linha vertical da timeline."""
+        """Conector intermediário compacto em pílula integrado à trilha vertical da timeline."""
         wrap = ctk.CTkFrame(master, fg_color="transparent")
         wrap.pack(fill="x", pady=0)
 
-        rail = ctk.CTkFrame(wrap, width=42, height=28, fg_color="transparent")
+        rail = ctk.CTkFrame(wrap, width=42, height=30, fg_color="transparent")
         rail.pack(side="left", padx=(0, 12))
         rail.pack_propagate(False)
-        ctk.CTkFrame(rail, width=2, fg_color=("#CBD5E1", "#334155")).pack(expand=True, fill="y")
+        ctk.CTkFrame(rail, width=2, fg_color=LINE).pack(expand=True, fill="y")
 
-        ctk.CTkLabel(
+        pill = ctk.CTkFrame(
             wrap,
+            fg_color=("#F1F5F9", "#111929"),
+            corner_radius=10,
+            border_width=1,
+            border_color=LINE_LIGHT,
+        )
+        pill.pack(side="left", pady=3)
+        ctk.CTkLabel(
+            pill,
             text=texto,
             font=fonte(11),
             text_color=TEXT_MUTED,
-        ).pack(side="left", pady=4)
+            padx=10,
+            pady=3,
+        ).pack()
 
     def _criar_card_almoco(self, master, mostrar_linha_abaixo: bool = True):
-        """Card diferenciado em tom âmbar/dourado sutil para pausa sugerida de almoço."""
+        """Card enxuto em tom âmbar sutil para pausa sugerida de almoço."""
         wrap = ctk.CTkFrame(master, fg_color="transparent")
-        wrap.pack(fill="x", pady=4)
+        wrap.pack(fill="x", pady=3)
 
         rail = ctk.CTkFrame(wrap, width=42, fg_color="transparent")
         rail.pack(side="left", fill="y", padx=(0, 12))
         rail.pack_propagate(False)
 
-        ctk.CTkFrame(rail, width=2, height=10, fg_color=("#CBD5E1", "#334155")).pack()
+        ctk.CTkFrame(rail, width=2, height=8, fg_color=LINE).pack()
         icone_almoco = ctk.CTkFrame(
             rail,
             width=32,
@@ -1823,22 +2385,24 @@ class BelemNaMaoApp(ctk.CTk):
         icone_almoco.pack_propagate(False)
         ctk.CTkLabel(icone_almoco, text="🍽️", font=fonte(13)).pack(expand=True)
         if mostrar_linha_abaixo:
-            ctk.CTkFrame(rail, width=2, fg_color=("#CBD5E1", "#334155")).pack(expand=True, fill="y")
+            ctk.CTkFrame(rail, width=2, fg_color=LINE).pack(expand=True, fill="y")
 
         card = ctk.CTkFrame(
             wrap,
-            fg_color=("#FFFBEB", "#1F1A10"),
-            corner_radius=12,
+            fg_color=("#FFFBEB", "#1a1712"),
+            corner_radius=14,
             border_width=1,
-            border_color=("#FDE68A", "#92400E"),
+            border_color=("#FDE68A", "#78350F"),
         )
-        card.pack(side="left", fill="both", expand=True, pady=4)
+        card.pack(side="left", fill="both", expand=True, pady=3)
 
         inner = ctk.CTkFrame(card, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=18, pady=14)
+        inner.pack(fill="both", expand=True, padx=16, pady=10)
 
-        tag = ctk.CTkFrame(inner, fg_color=("#FEF3C7", "#3B2506"), corner_radius=6)
-        tag.pack(anchor="w", pady=(0, 4))
+        top_a = ctk.CTkFrame(inner, fg_color="transparent")
+        top_a.pack(fill="x", pady=(0, 3))
+        tag = ctk.CTkFrame(top_a, fg_color=("#FEF3C7", "#3B2506"), corner_radius=8)
+        tag.pack(side="left", padx=(0, 8))
         ctk.CTkLabel(
             tag,
             text=f"✦  {t('almoco_tag')}",
@@ -1854,7 +2418,7 @@ class BelemNaMaoApp(ctk.CTk):
             text=t("almoco_desc"),
             font=fonte(12),
             text_color=TEXT_MUTED,
-            wraplength=500,
+            wraplength=540,
             justify="left",
         ).pack(anchor="w", pady=(2, 0))
 
@@ -1866,7 +2430,7 @@ class BelemNaMaoApp(ctk.CTk):
         horario: str,
         mostrar_linha_abaixo: bool = True,
     ):
-        """Item da timeline conectado por linha vertical com foto maior e layout limpo."""
+        """Card compacto da timeline com foto cinematográfica ampla e ações alinhadas no topo."""
         meta = METADADOS_LOCAIS.get(local.get("id", ""), {})
         loc_t = traduzir_local(local, meta)
 
@@ -1879,7 +2443,7 @@ class BelemNaMaoApp(ctk.CTk):
         rail.pack_propagate(False)
 
         if indice > 1:
-            ctk.CTkFrame(rail, width=2, height=12, fg_color=("#CBD5E1", "#334155")).pack()
+            ctk.CTkFrame(rail, width=2, height=12, fg_color=LINE).pack()
         else:
             ctk.CTkFrame(rail, width=2, height=12, fg_color="transparent").pack()
 
@@ -1889,83 +2453,88 @@ class BelemNaMaoApp(ctk.CTk):
         ctk.CTkLabel(num, text=str(indice), font=fonte(13, "bold"), text_color="#FFFFFF").pack(expand=True)
 
         if mostrar_linha_abaixo:
-            ctk.CTkFrame(rail, width=2, fg_color=("#CBD5E1", "#334155")).pack(expand=True, fill="y")
+            ctk.CTkFrame(rail, width=2, fg_color=LINE).pack(expand=True, fill="y")
 
-        # Card Clean da Parada
-        card = ctk.CTkFrame(wrap, fg_color=PANEL, corner_radius=12, border_width=1, border_color=("#E2E8F0", "#1E293B"))
+        # Card Glass da Parada com foto ampla e sem espaços mortos
+        card = ctk.CTkFrame(wrap, fg_color=CARD_GLASS, corner_radius=16, border_width=1, border_color=LINE)
         card.pack(side="left", fill="both", expand=True, pady=4)
 
         c_in = ctk.CTkFrame(card, fg_color="transparent")
-        c_in.pack(fill="both", expand=True, padx=16, pady=14)
+        c_in.pack(fill="both", expand=True, padx=14, pady=12)
 
-        # Foto miniatura mais alta e expressiva
-        img_thumb = obter_imagem_processada(local.get("id", ""), 132, 92, raio=10)
-        lbl_thumb = ctk.CTkLabel(c_in, text="", image=img_thumb)
-        lbl_thumb.pack(side="left", padx=(0, 16))
+        # Foto cinematográfica ampla (196x124) com degradê suave na base
+        img_thumb = obter_imagem_processada(
+            local.get("id", ""),
+            196,
+            124,
+            raio=12,
+            gradiente_base=True,
+        )
+        lbl_thumb = ctk.CTkLabel(c_in, text="", image=img_thumb, cursor="hand2")
+        lbl_thumb.pack(side="left", padx=(0, 14))
+        lbl_thumb.bind("<Button-1>", lambda _e, l=local: self.mostrar_detalhes(l, voltar=self.mostrar_roteiro))
 
         info = ctk.CTkFrame(c_in, fg_color="transparent")
         info.pack(side="left", fill="both", expand=True)
 
+        # Linha superior: Título + Badge de Horário (esquerda) e Ações compactas (direita)
         topo_info = ctk.CTkFrame(info, fg_color="transparent")
         topo_info.pack(fill="x")
-        ctk.CTkLabel(topo_info, text=local["nome"], font=fonte(16, "bold"), text_color=TEXT_TITLE).pack(
+
+        topo_esq = ctk.CTkFrame(topo_info, fg_color="transparent")
+        topo_esq.pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(topo_esq, text=local["nome"], font=fonte_titulo(16, "bold"), text_color=TEXT_TITLE).pack(
             side="left", padx=(0, 8)
         )
 
-        pill_hora = ctk.CTkFrame(topo_info, fg_color=TAG_BG, corner_radius=6, border_width=1, border_color=TAG_BORDER)
+        pill_hora = ctk.CTkFrame(topo_esq, fg_color=TAG_BG, corner_radius=10, border_width=1, border_color=TAG_BORDER)
         pill_hora.pack(side="left")
         ctk.CTkLabel(pill_hora, text=horario, font=fonte(10, "bold"), text_color=TAG_TEXT, padx=8, pady=2).pack()
+
+        acoes = ctk.CTkFrame(topo_info, fg_color="transparent")
+        acoes.pack(side="right", padx=(8, 0))
+
+        self._criar_botao_degrade(
+            acoes,
+            t("btn_ver_guia"),
+            84,
+            30,
+            estilo="glass",
+            raio=8,
+            command=lambda l=local: self.mostrar_detalhes(l, voltar=self.mostrar_roteiro),
+        ).pack(side="left", padx=(0, 6))
+
+        self._criar_botao_degrade(
+            acoes,
+            "✕",
+            30,
+            30,
+            estilo="danger",
+            raio=8,
+            command=lambda lid=local["id"]: self._remover_item_roteiro(lid),
+        ).pack(side="left")
 
         ctk.CTkLabel(
             info,
             text=f"📍 {local['bairro']}  •  {loc_t.get('duracao', local.get('duracao', '2h'))}",
             font=fonte(12),
             text_color=TEXT_MUTED,
-        ).pack(anchor="w", pady=(3, 4))
+        ).pack(anchor="w", pady=(4, 6))
 
         desc_curta = loc_t.get("subtitulo") or loc_t.get("descricao", local["descricao"])
-        if len(desc_curta) > 84:
-            desc_curta = desc_curta[:81].rstrip() + "..."
+        if len(desc_curta) > 125:
+            desc_curta = desc_curta[:122].rstrip() + "..."
         ctk.CTkLabel(
             info,
             text=desc_curta,
             font=fonte(12),
             text_color=TEXT,
-            wraplength=330,
+            wraplength=460,
             justify="left",
         ).pack(anchor="w")
 
-        acoes = ctk.CTkFrame(c_in, fg_color="transparent")
-        acoes.pack(side="right", padx=(12, 0))
-
-        ctk.CTkButton(
-            acoes,
-            text=t("btn_ver_guia"),
-            height=34,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            hover_color=BTN_SECONDARY_HOVER,
-            text_color=BTN_SECONDARY_TEXT,
-            font=fonte(11, "bold"),
-            command=lambda l=local: self.mostrar_detalhes(l, voltar=self.mostrar_roteiro),
-        ).pack(side="left", padx=(0, 8))
-
-        ctk.CTkButton(
-            acoes,
-            text="✕",
-            width=34,
-            height=34,
-            corner_radius=8,
-            fg_color=BTN_SECONDARY_BG,
-            border_width=1,
-            border_color=BTN_SECONDARY_BORDER,
-            hover_color=("#FEE2E2", "#4C0519"),
-            text_color=ERROR,
-            font=fonte(12, "bold"),
-            command=lambda lid=local["id"]: self._remover_item_roteiro(lid),
-        ).pack(side="left")
+        card.bind("<Enter>", lambda _e, c=card: c.configure(border_color=ACCENT_ORANGE))
+        card.bind("<Leave>", lambda _e, c=card: c.configure(border_color=LINE))
 
     def _adicionar_sugestao_rapida(self, local: Dict[str, Any]):
         self.roteiro = adicionar(self.roteiro, local, usuario_id=self.usuario_id)
@@ -2008,14 +2577,14 @@ class BelemNaMaoApp(ctk.CTk):
         self._toast(t("toast_roteiro_limpo"))
 
     def _criar_roteiro_vazio(self, master):
-        vazio = ctk.CTkFrame(master, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
+        vazio = ctk.CTkFrame(master, fg_color=CARD_GLASS, corner_radius=16, border_width=1, border_color=LINE)
         vazio.pack(fill="x", pady=24)
 
         vi = ctk.CTkFrame(vazio, fg_color="transparent")
         vi.pack(pady=48, padx=24)
 
         ctk.CTkLabel(vi, text="🗺️", font=fonte(48)).pack(pady=(0, 10))
-        ctk.CTkLabel(vi, text=t("roteiro_vazio_titulo"), font=fonte(20, "bold"), text_color=TEXT_TITLE).pack(pady=(0, 6))
+        ctk.CTkLabel(vi, text=t("roteiro_vazio_titulo"), font=fonte_titulo(20, "bold"), text_color=TEXT_TITLE).pack(pady=(0, 6))
         ctk.CTkLabel(
             vi,
             text=t("roteiro_vazio_desc"),
@@ -2024,15 +2593,13 @@ class BelemNaMaoApp(ctk.CTk):
             justify="center",
         ).pack(pady=(0, 20))
 
-        ctk.CTkButton(
+        self._criar_botao_degrade(
             vi,
-            text=t("roteiro_vazio_btn"),
-            height=40,
-            corner_radius=8,
-            fg_color=PRIMARY_BTN,
-            hover_color=PRIMARY_HOVER,
-            text_color="#FFFFFF",
-            font=fonte(13, "bold"),
+            t("roteiro_vazio_btn"),
+            220,
+            40,
+            estilo="primary",
+            raio=10,
             command=self.mostrar_explorar,
         ).pack()
 
@@ -2046,7 +2613,7 @@ class BelemNaMaoApp(ctk.CTk):
             return
 
         self._limpar_conteudo()
-        rolagem = ctk.CTkScrollableFrame(self.conteudo, fg_color="transparent", corner_radius=0)
+        rolagem = self._criar_rolagem_com_degrade()
         self._telas_cache["ranking"] = rolagem
         self._exibir_frame_tela(rolagem)
 
@@ -2060,11 +2627,27 @@ class BelemNaMaoApp(ctk.CTk):
         topo_esq = ctk.CTkFrame(topo, fg_color="transparent")
         topo_esq.pack(side="left")
 
-        ctk.CTkLabel(topo_esq, text=t("ranking_eyebrow"), font=fonte(11, "bold"), text_color=SECONDARY).pack(anchor="w")
-        ctk.CTkLabel(topo_esq, text=t("ranking_titulo"), font=fonte(28, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
+        eyebrow_rk = ctk.CTkFrame(
+            topo_esq,
+            fg_color=PRIMARY_SOFT,
+            corner_radius=10,
+            border_width=1,
+            border_color=("#FED7AA", "#4d2722"),
+        )
+        eyebrow_rk.pack(anchor="w", pady=(0, 6))
+        ctk.CTkLabel(
+            eyebrow_rk,
+            text=t("ranking_eyebrow"),
+            font=fonte(10, "bold"),
+            text_color=ACCENT_ORANGE_SOFT,
+            padx=10,
+            pady=3,
+        ).pack()
+
+        ctk.CTkLabel(topo_esq, text=t("ranking_titulo"), font=fonte_titulo(28, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
         ctk.CTkLabel(topo_esq, text=t("ranking_subtitulo"), font=fonte(13), text_color=TEXT_MUTED).pack(anchor="w")
 
-        self.badge_fonte_ranking = ctk.CTkFrame(topo, fg_color=PANEL_SUBTLE, corner_radius=8, border_width=1, border_color=LINE)
+        self.badge_fonte_ranking = ctk.CTkFrame(topo, fg_color=CARD_GLASS, corner_radius=10, border_width=1, border_color=LINE)
         self.badge_fonte_ranking.pack(side="right", pady=8)
         self.lbl_fonte_ranking = ctk.CTkLabel(
             self.badge_fonte_ranking,
@@ -2077,7 +2660,7 @@ class BelemNaMaoApp(ctk.CTk):
         self.lbl_fonte_ranking.pack()
 
         # Barra de Botões por Categoria (Todas + 5 Categorias)
-        barra_cats = ctk.CTkFrame(inner, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
+        barra_cats = ctk.CTkFrame(inner, fg_color=CARD_GLASS, corner_radius=14, border_width=1, border_color=LINE)
         barra_cats.pack(fill="x", pady=(0, 18))
 
         bc_in = ctk.CTkFrame(barra_cats, fg_color="transparent")
@@ -2091,23 +2674,21 @@ class BelemNaMaoApp(ctk.CTk):
         categorias_ordem = ["Todas", "Gastronomia", "Cultura", "História", "Passeio", "Natureza"]
         for chave_c in categorias_ordem:
             ativo = chave_c == self.ranking_categoria
-            btn = ctk.CTkButton(
+            txt_c = traduzir_categoria(chave_c)
+            larg_c = max(96, int(len(txt_c) * 8.5 + 32))
+            btn = self._criar_botao_degrade(
                 bc_in,
-                text=traduzir_categoria(chave_c),
-                height=34,
-                corner_radius=8,
-                fg_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BG,
-                hover_color=PRIMARY_HOVER if ativo else BTN_SECONDARY_HOVER,
-                border_width=1,
-                border_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BORDER,
-                text_color="#FFFFFF" if ativo else BTN_SECONDARY_TEXT,
-                font=fonte(12, "bold"),
+                txt_c,
+                larg_c,
+                34,
+                estilo="primary" if ativo else "glass",
+                raio=9,
                 command=lambda c=chave_c: self._selecionar_categoria_ranking(c),
             )
             btn.pack(side="left", padx=(0, 8))
             self.ranking_cat_botoes[chave_c] = btn
 
-        self.lbl_subtitulo_top3 = ctk.CTkLabel(inner, text="", font=fonte(18, "bold"), text_color=TEXT_TITLE)
+        self.lbl_subtitulo_top3 = ctk.CTkLabel(inner, text="", font=fonte_titulo(18, "bold"), text_color=TEXT_TITLE)
         self.lbl_subtitulo_top3.pack(anchor="w", pady=(4, 12))
 
         self.container_ranking = ctk.CTkFrame(inner, fg_color="transparent")
@@ -2119,12 +2700,7 @@ class BelemNaMaoApp(ctk.CTk):
         self.ranking_categoria = categoria
         for chave_c, btn in self.ranking_cat_botoes.items():
             ativo = chave_c == categoria
-            btn.configure(
-                fg_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BG,
-                hover_color=PRIMARY_HOVER if ativo else BTN_SECONDARY_HOVER,
-                border_color=PRIMARY_BTN if ativo else BTN_SECONDARY_BORDER,
-                text_color="#FFFFFF" if ativo else BTN_SECONDARY_TEXT,
-            )
+            self._atualizar_botao_degrade(btn, estilo="primary" if ativo else "glass")
         self._renderizar_ranking()
 
     def _renderizar_ranking(self):
@@ -2160,8 +2736,8 @@ class BelemNaMaoApp(ctk.CTk):
 
             card = ctk.CTkFrame(
                 self.container_ranking,
-                fg_color=PANEL,
-                corner_radius=12,
+                fg_color=CARD_GLASS,
+                corner_radius=16,
                 border_width=1,
                 border_color=AMBER if pos == 1 else LINE,
             )
@@ -2177,12 +2753,12 @@ class BelemNaMaoApp(ctk.CTk):
             else:
                 medalha_bg, medalha_txt, medalha_fg = "#D97706", f"🥉 {t('ranking_pos_3')}", "#FFFFFF"
 
-            pos_box = ctk.CTkFrame(row_in, width=72, height=52, corner_radius=10, fg_color=medalha_bg)
+            pos_box = ctk.CTkFrame(row_in, width=72, height=52, corner_radius=12, fg_color=medalha_bg)
             pos_box.pack(side="left", padx=(0, 14))
             pos_box.pack_propagate(False)
             ctk.CTkLabel(pos_box, text=medalha_txt, font=fonte(15, "bold"), text_color=medalha_fg).pack(expand=True)
 
-            img_thumb = obter_imagem_processada(item["local_id"], 108, 70, raio=10)
+            img_thumb = obter_imagem_processada(item["local_id"], 116, 74, raio=12)
             ctk.CTkLabel(row_in, text="", image=img_thumb).pack(side="left", padx=(0, 16))
 
             info_box = ctk.CTkFrame(row_in, fg_color="transparent")
@@ -2190,21 +2766,22 @@ class BelemNaMaoApp(ctk.CTk):
 
             titulo_row = ctk.CTkFrame(info_box, fg_color="transparent")
             titulo_row.pack(fill="x")
-            ctk.CTkLabel(titulo_row, text=item["nome"], font=fonte(17, "bold"), text_color=TEXT_TITLE).pack(
+            ctk.CTkLabel(titulo_row, text=item["nome"], font=fonte_titulo(17, "bold"), text_color=TEXT_TITLE).pack(
                 side="left", padx=(0, 10)
             )
 
             for c_nome in [traduzir_categoria(c) for c in item.get("categoria", [])[:2]]:
-                badge = ctk.CTkFrame(titulo_row, fg_color=TAG_BG, corner_radius=6, border_width=1, border_color=TAG_BORDER)
+                badge = ctk.CTkFrame(titulo_row, fg_color=TAG_BG, corner_radius=10, border_width=1, border_color=TAG_BORDER)
                 badge.pack(side="left", padx=(0, 6))
-                ctk.CTkLabel(badge, text=c_nome, font=fonte(10, "bold"), text_color=TAG_TEXT, padx=8, pady=2).pack()
+                ctk.CTkLabel(badge, text=c_nome, font=fonte(10, "bold"), text_color=TAG_TEXT, padx=10, pady=2).pack()
 
+            cor_barra = AMBER if pos == 1 else (ACCENT_ORANGE if pos == 2 else ACCENT_CYAN)
             barra = ctk.CTkProgressBar(
                 info_box,
                 height=8,
                 corner_radius=4,
                 fg_color=PANEL_SUBTLE,
-                progress_color=AMBER if pos == 1 else PRIMARY_BTN,
+                progress_color=cor_barra,
             )
             barra.set(item["visitas"] / max_visitas)
             barra.pack(fill="x", padx=(0, 24), pady=(10, 0))
@@ -2216,7 +2793,7 @@ class BelemNaMaoApp(ctk.CTk):
             ctk.CTkLabel(
                 metrics_box,
                 text=t("ranking_visitas_qtd", n=vis_fmt),
-                font=fonte(16, "bold"),
+                font=fonte_titulo(16, "bold"),
                 text_color=TEXT_KPI,
             ).pack(anchor="e")
             ctk.CTkLabel(
@@ -2231,32 +2808,24 @@ class BelemNaMaoApp(ctk.CTk):
                 acoes.pack(side="right")
 
                 presente = self._no_roteiro(loc_obj)
-                btn_rot = ctk.CTkButton(
+                btn_rot = self._criar_botao_degrade(
                     acoes,
-                    text=t("btn_no_roteiro") if presente else t("btn_add_roteiro"),
-                    width=105,
-                    height=36,
-                    corner_radius=8,
-                    fg_color=TERTIARY_CONTAINER if presente else PRIMARY_BTN,
-                    hover_color=TERTIARY if presente else PRIMARY_HOVER,
-                    text_color="#FFFFFF",
-                    font=fonte(12, "bold"),
+                    t("btn_no_roteiro") if presente else t("btn_add_roteiro"),
+                    118,
+                    36,
+                    estilo="success" if presente else "primary",
+                    raio=9,
                 )
                 btn_rot.configure(command=lambda l=loc_obj, b=btn_rot: self.alternar_roteiro_btn(l, b, estilo="card"))
                 btn_rot.pack(side="left", padx=(0, 8))
 
-                ctk.CTkButton(
+                self._criar_botao_degrade(
                     acoes,
-                    text=t("btn_detalhes"),
-                    width=88,
-                    height=36,
-                    corner_radius=8,
-                    fg_color=BTN_SECONDARY_BG,
-                    border_width=1,
-                    border_color=BTN_SECONDARY_BORDER,
-                    hover_color=BTN_SECONDARY_HOVER,
-                    text_color=BTN_SECONDARY_TEXT,
-                    font=fonte(12, "bold"),
+                    t("btn_detalhes"),
+                    94,
+                    36,
+                    estilo="glass",
+                    raio=9,
                     command=lambda l=loc_obj: self.mostrar_detalhes(l, voltar=self.mostrar_mais_visitados),
                 ).pack(side="left")
 
@@ -2269,58 +2838,74 @@ class BelemNaMaoApp(ctk.CTk):
         botao: Optional[ctk.CTkButton] = None,
         estilo: str = "card",
     ):
-        """Adiciona ou remove do roteiro de forma reativa com feedback multilíngue."""
+        """Adiciona ou remove do roteiro de forma reativa com feedback multilíngue e degradê."""
         presente = self._no_roteiro(local)
         if presente:
             self.roteiro = remover(self.roteiro, local["id"], usuario_id=self.usuario_id)
             self._toast(t("toast_rem_roteiro", nome=local["nome"]))
             if botao:
-                if estilo == "fav":
-                    botao.configure(
-                        text=t("btn_salvar_fav"),
-                        fg_color=BTN_SECONDARY_BG,
-                        hover_color=BTN_SECONDARY_HOVER,
-                        text_color=BTN_SECONDARY_TEXT,
-                    )
-                elif estilo == "detalhe":
-                    botao.configure(
-                        text=t("detalhes_add_roteiro"),
-                        fg_color=PRIMARY_BTN,
-                        hover_color=PRIMARY_HOVER,
-                        text_color="#FFFFFF",
-                    )
+                if getattr(botao, "_deg_cfg", None) is not None:
+                    if estilo == "fav":
+                        self._atualizar_botao_degrade(botao, texto=t("btn_salvar_fav"), estilo="glass")
+                    elif estilo == "detalhe":
+                        self._atualizar_botao_degrade(botao, texto=t("detalhes_add_roteiro"), estilo="primary")
+                    else:
+                        self._atualizar_botao_degrade(botao, texto=t("btn_add_roteiro"), estilo="primary")
                 else:
-                    botao.configure(
-                        text=t("btn_add_roteiro"),
-                        fg_color=PRIMARY_BTN,
-                        hover_color=PRIMARY_HOVER,
-                        text_color="#FFFFFF",
-                    )
+                    if estilo == "fav":
+                        botao.configure(
+                            text=t("btn_salvar_fav"),
+                            fg_color=BTN_SECONDARY_BG,
+                            hover_color=BTN_SECONDARY_HOVER,
+                            text_color=BTN_SECONDARY_TEXT,
+                        )
+                    elif estilo == "detalhe":
+                        botao.configure(
+                            text=t("detalhes_add_roteiro"),
+                            fg_color=PRIMARY_BTN,
+                            hover_color=PRIMARY_HOVER,
+                            text_color="#FFFFFF",
+                        )
+                    else:
+                        botao.configure(
+                            text=t("btn_add_roteiro"),
+                            fg_color=PRIMARY_BTN,
+                            hover_color=PRIMARY_HOVER,
+                            text_color="#FFFFFF",
+                        )
         else:
             self.roteiro = adicionar(self.roteiro, local, usuario_id=self.usuario_id)
             self._toast(t("toast_add_roteiro", nome=local["nome"]), cor_bg=TERTIARY_CONTAINER)
             if botao:
-                if estilo == "fav":
-                    botao.configure(
-                        text=t("btn_salvo_roteiro"),
-                        fg_color=TERTIARY_FIXED,
-                        hover_color=SECONDARY_FIXED,
-                        text_color=ON_TERTIARY_FIXED,
-                    )
-                elif estilo == "detalhe":
-                    botao.configure(
-                        text=t("detalhes_salvo_roteiro"),
-                        fg_color=TERTIARY_CONTAINER,
-                        hover_color=TERTIARY,
-                        text_color="#FFFFFF",
-                    )
+                if getattr(botao, "_deg_cfg", None) is not None:
+                    if estilo == "fav":
+                        self._atualizar_botao_degrade(botao, texto=t("btn_salvo_roteiro"), estilo="success")
+                    elif estilo == "detalhe":
+                        self._atualizar_botao_degrade(botao, texto=t("detalhes_salvo_roteiro"), estilo="success")
+                    else:
+                        self._atualizar_botao_degrade(botao, texto=t("btn_no_roteiro"), estilo="success")
                 else:
-                    botao.configure(
-                        text=t("btn_no_roteiro"),
-                        fg_color=TERTIARY_CONTAINER,
-                        hover_color=TERTIARY,
-                        text_color="#FFFFFF",
-                    )
+                    if estilo == "fav":
+                        botao.configure(
+                            text=t("btn_salvo_roteiro"),
+                            fg_color=TERTIARY_FIXED,
+                            hover_color=SECONDARY_FIXED,
+                            text_color=ON_TERTIARY_FIXED,
+                        )
+                    elif estilo == "detalhe":
+                        botao.configure(
+                            text=t("detalhes_salvo_roteiro"),
+                            fg_color=TERTIARY_CONTAINER,
+                            hover_color=TERTIARY,
+                            text_color="#FFFFFF",
+                        )
+                    else:
+                        botao.configure(
+                            text=t("btn_no_roteiro"),
+                            fg_color=TERTIARY_CONTAINER,
+                            hover_color=TERTIARY,
+                            text_color="#FFFFFF",
+                        )
 
         if hasattr(self, "btn_salvos_pill"):
             self.btn_salvos_pill.configure(text=t("btn_salvos_nav", n=len(self.roteiro)))

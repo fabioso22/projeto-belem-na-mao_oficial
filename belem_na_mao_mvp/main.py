@@ -1,7 +1,7 @@
 import customtkinter as ctk
 from views.main_window import BelemNaMaoApp
 from views.admin_window import PainelAdminApp
-from views.theme import limpar_cache_imagens_tk
+from views.theme import limpar_cache_imagens_tk, registrar_fontes
 from services.auth import JanelaLogin
 
 
@@ -39,6 +39,7 @@ def iniciar_dashboard(usuario=None):
 def main():
     ctk.set_appearance_mode("dark")
     ctk.set_default_color_theme("blue")
+    registrar_fontes()
 
     destino = "login"
     usuario_atual = None
