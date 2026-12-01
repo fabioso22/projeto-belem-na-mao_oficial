@@ -339,7 +339,7 @@ class BelemNaMaoApp(ctk.CTk):
 
         self.btn_emblema = self._criar_botao_degrade(
             logo_box,
-            "≋",
+            "__logo_belem__",
             38,
             38,
             estilo="primary",
@@ -520,12 +520,13 @@ class BelemNaMaoApp(ctk.CTk):
 
     def _criar_rodape_idiomas(self):
         """Cria um rodapé discreto e acessível com seletor de idioma (PT-BR, EN, ES)."""
-        self.footer = ctk.CTkFrame(self, fg_color=NAV_BG, height=40, corner_radius=0, border_width=1, border_color=LINE_LIGHT)
+        self.footer = ctk.CTkFrame(self, fg_color=NAV_BG, height=46, corner_radius=0, border_width=1, border_color=LINE_LIGHT)
         self.footer.grid(row=2, column=0, sticky="ew")
         self.footer.grid_propagate(False)
+        self.footer.pack_propagate(False)
 
         inner = ctk.CTkFrame(self.footer, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=24)
+        inner.pack(fill="both", expand=True, padx=(28, 42))
 
         self.lbl_rodape_info = ctk.CTkLabel(
             inner,
@@ -533,10 +534,10 @@ class BelemNaMaoApp(ctk.CTk):
             font=fonte(11),
             text_color=TEXT_MUTED,
         )
-        self.lbl_rodape_info.pack(side="left")
+        self.lbl_rodape_info.pack(side="left", fill="y")
 
         lang_box = ctk.CTkFrame(inner, fg_color="transparent")
-        lang_box.pack(side="right", pady=5)
+        lang_box.pack(side="right", fill="y")
 
         self.lbl_idioma_rodape = ctk.CTkLabel(
             lang_box,
@@ -559,7 +560,7 @@ class BelemNaMaoApp(ctk.CTk):
                 raio=6,
                 command=lambda c=codigo: self._alterar_idioma(c),
             )
-            btn.pack(side="left", padx=2)
+            btn.pack(side="left", padx=3)
             self.lang_botoes[codigo] = btn
 
     def _atualizar_textos_fixos(self):
@@ -2002,7 +2003,8 @@ class BelemNaMaoApp(ctk.CTk):
             kpi_h = int(66 * escala)
             for idx_k, (ic, tit_k, val_k, _bg_k) in enumerate(metricas):
                 kx = pad_x + idx_k * (kpi_w + kpi_gap)
-                ph_kpi = ImageTk.PhotoImage(obter_pil_painel_glass(kpi_w, kpi_h, raio=14, modo=modo))
+                w_k = (content_w - 2 * (kpi_w + kpi_gap)) if idx_k == 2 else kpi_w
+                ph_kpi = ImageTk.PhotoImage(obter_pil_painel_glass(w_k, kpi_h, raio=14, modo=modo))
                 canvas._rot_photos.append(ph_kpi)
                 canvas.create_image(kx, y_cur, anchor="nw", image=ph_kpi)
                 canvas.create_text(kx + int(22 * escala), y_cur + kpi_h // 2, text=ic, font=f_turno, fill=cor_tit, anchor="w")
@@ -2026,10 +2028,10 @@ class BelemNaMaoApp(ctk.CTk):
                 _sync_bg_y()
                 return
 
-            # --- C. Grid 68% / 32% ---
-            col_gap = int(20 * escala)
-            left_w = int((content_w - col_gap) * 0.68)
-            right_w = content_w - col_gap - left_w
+            # --- C. Grid 2/3 e 1/3 alinhado perfeitamente com os KPIs superiores ---
+            col_gap = kpi_gap
+            left_w = 2 * kpi_w + kpi_gap
+            right_w = content_w - left_w - col_gap
             x_left = pad_x
             x_right = pad_x + left_w + col_gap
 
@@ -2073,7 +2075,7 @@ class BelemNaMaoApp(ctk.CTk):
 
                 # Botões compactos Ver Guia e X no topo direito do card
                 vg_w, vg_h = int(84 * escala), int(28 * escala)
-                rm_w = int(28 * escala)
+                rm_w = int(30 * escala)
                 bx_rm = card_x + card_w - int(14 * escala) - rm_w
                 bx_vg = bx_rm - int(6 * escala) - vg_w
                 by_act = y_left + int(14 * escala)
@@ -2201,14 +2203,14 @@ class BelemNaMaoApp(ctk.CTk):
 
             rota_query = "/".join(f"{loc['nome']}+Belem+PA".replace(" ", "+") for loc in self.roteiro[:5])
             url_maps = f"https://www.google.com/maps/dir/{rota_query}" if len(self.roteiro) > 1 else f"https://maps.google.com/?q={self.roteiro[0]['nome']}+Belem"
-            maps_w = min(cover_w, int(220 * escala))
+            maps_w = cover_w
             _make_btn(
                 t("btn_maps_rota"),
                 maps_w,
                 int(36 * escala),
                 "primary",
                 lambda u=url_maps: webbrowser.open(u),
-                x_right + (right_w - maps_w) // 2,
+                x_right + side_pad,
                 y_seq + seq_h + int(12 * escala),
                 10,
             )

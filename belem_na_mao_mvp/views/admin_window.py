@@ -20,7 +20,7 @@ from services.analise_dados import (
 )
 from services.database import MYSQL_CONFIG
 from views.graficos_admin import desenhar_graficos_painel, mostrar_graficos_modal
-from views.theme import fonte
+from views.theme import fonte, obter_ctk_botao_degrade
 
 # ======================================================================
 # Paleta SaaS Dark Mode + Compatibilidade Modo Claro
@@ -123,10 +123,17 @@ class PainelAdminApp(ctk.CTk):
         esq = ctk.CTkFrame(inner, fg_color="transparent")
         esq.pack(side="left", fill="y")
 
-        emblema = ctk.CTkFrame(esq, width=38, height=38, corner_radius=10, fg_color=ACCENT_CYAN)
+        img_logo_admin = obter_ctk_botao_degrade(
+            "__logo_belem__",
+            38,
+            38,
+            estilo="accent",
+            hover=False,
+            modo="dark",
+            raio=10,
+        )
+        emblema = ctk.CTkLabel(esq, text="", image=img_logo_admin, fg_color="transparent")
         emblema.pack(side="left", padx=(0, 10), pady=15)
-        emblema.pack_propagate(False)
-        ctk.CTkLabel(emblema, text="≋", font=fonte(20, "bold"), text_color="#FFFFFF").pack(expand=True)
 
         ctk.CTkLabel(esq, text="Belém", font=fonte(18, "bold"), text_color=ADMIN_TEXT).pack(side="left")
         ctk.CTkLabel(esq, text="NaMão", font=fonte(18, "bold"), text_color=ACCENT_CYAN_BRIGHT).pack(side="left")

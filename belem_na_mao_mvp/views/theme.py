@@ -1004,6 +1004,70 @@ def obter_pil_painel_glass(
     return final
 
 
+def _desenhar_icone_mao_celular(w2: int, h2: int, cor: Tuple[int, int, int, int]) -> Image.Image:
+    """
+    Desenha ícone vetorial minimalista (supersampled 4x) de uma mão orgânica
+    segurando um celular inteiro, com curvas Bézier suaves para uso como logo.
+    """
+    s = max(224, max(int(w2), int(h2)) * 2)
+    canvas = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+
+    def _pt(nx: float, ny: float) -> Tuple[float, float]:
+        return nx * s, ny * s
+
+    def _amostrar_bezier_quad(p0, p1, p2, passos: int = 20):
+        pts = []
+        for i in range(passos + 1):
+            t = i / float(passos)
+            u = 1.0 - t
+            x = (u * u) * p0[0] + 2.0 * u * t * p1[0] + (t * t) * p2[0]
+            y = (u * u) * p0[1] + 2.0 * u * t * p1[1] + (t * t) * p2[1]
+            pts.append((x, y))
+        return pts
+
+    def _traco_suave(pts, width_px: int):
+        r_cap = width_px / 2.0
+        rounded_pts = [(int(round(x)), int(round(y))) for x, y in pts]
+        for idx in range(len(rounded_pts) - 1):
+            draw.line([rounded_pts[idx], rounded_pts[idx + 1]], fill=cor, width=width_px)
+        for px, py in rounded_pts:
+            draw.ellipse(
+                (int(round(px - r_cap)), int(round(py - r_cap)), int(round(px + r_cap)), int(round(py + r_cap))),
+                fill=cor,
+            )
+
+    sw = max(4, int(round(s * 0.052)))
+    sw_detalhe = max(3, int(round(s * 0.032)))
+    r_phone = max(6, int(round(s * 0.068)))
+
+    # 1. Celular inteiro centralizado ligeiramente à direita para equilibrar com o polegar
+    p1 = (int(round(0.35 * s)), int(round(0.11 * s)))
+    p2 = (int(round(0.73 * s)), int(round(0.69 * s)))
+    draw.rounded_rectangle((p1[0], p1[1], p2[0], p2[1]), radius=r_phone, outline=cor, width=sw)
+    _traco_suave([_pt(0.49, 0.18), _pt(0.59, 0.18)], sw_detalhe)
+    _traco_suave([_pt(0.48, 0.62), _pt(0.60, 0.62)], sw_detalhe)
+
+    # 2. Polegar esquerdo apoiado na lateral do aparelho + palma e base arredondada da mão
+    curva_mao = []
+    curva_mao.extend(_amostrar_bezier_quad(_pt(0.35, 0.40), _pt(0.24, 0.46), _pt(0.21, 0.58), 18))
+    curva_mao.extend(_amostrar_bezier_quad(_pt(0.21, 0.58), _pt(0.19, 0.74), _pt(0.32, 0.83), 18)[1:])
+    curva_mao.extend(_amostrar_bezier_quad(_pt(0.32, 0.83), _pt(0.49, 0.90), _pt(0.67, 0.83), 20)[1:])
+    curva_mao.extend(_amostrar_bezier_quad(_pt(0.67, 0.83), _pt(0.79, 0.77), _pt(0.79, 0.60), 18)[1:])
+    _traco_suave(curva_mao, sw)
+
+    # 3. Dedos curvados abraçando suavemente a borda direita do celular
+    for fy_top, fy_mid, fy_bot in (
+        (0.31, 0.35, 0.39),
+        (0.42, 0.46, 0.50),
+        (0.53, 0.57, 0.61),
+    ):
+        dedo = _amostrar_bezier_quad(_pt(0.73, fy_top), _pt(0.83, fy_mid), _pt(0.73, fy_bot), 14)
+        _traco_suave(dedo, sw)
+
+    return canvas.resize((int(w2), int(h2)), Image.Resampling.LANCZOS)
+
+
 def obter_pil_botao_acao(
     texto: str,
     largura: int,
@@ -1074,19 +1138,37 @@ def obter_pil_botao_acao(
     draw = ImageDraw.Draw(img)
 
     if texto:
-        font_sz = max(18, min(int(h2 * 0.42), int(h2 * 0.36)))
-        f_btn = _carregar_fonte_pil(font_sz, bold=True, titulo=False)
-        tb = draw.textbbox((0, 0), texto, font=f_btn)
-        tw = tb[2] - tb[0]
-        th = tb[3] - tb[1]
-        if tw > w2 - 16:
-            f_btn = _carregar_fonte_pil(max(16, int(font_sz * (w2 - 16) / max(1, tw))), bold=True, titulo=False)
+        if texto.strip() in ("__logo_belem__", "≋") and largura <= altura + 12:
+            icone_logo = _desenhar_icone_mao_celular(w2, h2, text_col)
+            img = Image.alpha_composite(img, icone_logo)
+        elif texto.strip() in ("✕", "×", "✖") and largura <= altura + 12:
+            cx, cy = w2 // 2, h2 // 2
+            arm = max(6, int(min(w2, h2) * 0.19))
+            sw = max(3, int(min(w2, h2) * 0.075))
+            r_tip = sw // 2
+            draw.line([(cx - arm, cy - arm), (cx + arm, cy + arm)], fill=text_col, width=sw)
+            draw.line([(cx - arm, cy + arm), (cx + arm, cy - arm)], fill=text_col, width=sw)
+            for ex, ey in (
+                (cx - arm, cy - arm),
+                (cx + arm, cy + arm),
+                (cx - arm, cy + arm),
+                (cx + arm, cy - arm),
+            ):
+                draw.ellipse((ex - r_tip, ey - r_tip, ex + r_tip, ey + r_tip), fill=text_col)
+        else:
+            font_sz = max(18, min(int(h2 * 0.42), int(h2 * 0.36)))
+            f_btn = _carregar_fonte_pil(font_sz, bold=True, titulo=False)
             tb = draw.textbbox((0, 0), texto, font=f_btn)
             tw = tb[2] - tb[0]
             th = tb[3] - tb[1]
-        tx = (w2 - tw) // 2 - tb[0]
-        ty = (h2 - th) // 2 - tb[1]
-        draw.text((tx, ty), texto, font=f_btn, fill=text_col)
+            if tw > w2 - 16:
+                f_btn = _carregar_fonte_pil(max(16, int(font_sz * (w2 - 16) / max(1, tw))), bold=True, titulo=False)
+                tb = draw.textbbox((0, 0), texto, font=f_btn)
+                tw = tb[2] - tb[0]
+                th = tb[3] - tb[1]
+            tx = (w2 - tw) // 2 - tb[0]
+            ty = (h2 - th) // 2 - tb[1]
+            draw.text((tx, ty), texto, font=f_btn, fill=text_col)
 
     final = img.resize((largura, altura), Image.Resampling.LANCZOS)
     if len(_CACHE_PIL_ACAO) >= 96:

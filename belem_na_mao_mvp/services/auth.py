@@ -473,7 +473,7 @@ class JanelaLogin(ctk.CTk):
 
         self.btn_emblema_login = self._criar_botao_degrade(
             logo_frame,
-            "≋",
+            "__logo_belem__",
             42,
             42,
             estilo="primary",
