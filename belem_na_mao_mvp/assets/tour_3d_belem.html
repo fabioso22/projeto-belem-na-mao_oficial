@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BelémNaMão — Tour 3D Interativo por Belém</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    :root {
+      --bg-deep: #060b14;
+      --glass: rgba(15, 23, 42, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --orange: #ff5c38;
+      --orange-2: #e63e1f;
+      --cyan: #38bdf8;
+      --cyan-2: #0284c7;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; width: 100%; overflow: hidden; background: var(--bg-deep); color: var(--text); font-family: 'Inter', system-ui, sans-serif; }
+
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* Degradê atmosférico sutil nas bordas */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 58%, rgba(6, 11, 20, 0.65) 100%);
+      z-index: 2;
+    }
+
+    /* Barra superior flutuante */
+    .topbar {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .brand-pill, .stops-bar {
+      pointer-events: auto;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+    }
+
+    .emblema {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ff7e47, #e63e1f);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .brand-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-title span { color: var(--orange); }
+
+    .badge-3d {
+      margin-left: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      background: rgba(14, 165, 233, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .stops-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      overflow-x: auto;
+      max-width: 62vw;
+    }
+
+    .stop-chip {
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .stop-chip:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .stop-chip.active {
+      background: linear-gradient(135deg, #ff7e47, #e63e1f);
+      color: #fff;
+      border-color: rgba(255, 195, 165, 0.5);
+      box-shadow: 0 4px 14px rgba(255, 92, 56, 0.35);
+    }
+
+    /* Card principal da parada (canto inferior esquerdo) */
+    .tour-card {
+      position: fixed;
+      left: 20px;
+      bottom: 20px;
+      width: min(410px, calc(100vw - 40px));
+      z-index: 10;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .step-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(14, 165, 233, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .bairro-txt { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+    .tour-card h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      line-height: 1.2;
+    }
+
+    .tour-card p {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 11px;
+      padding: 10px 14px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-glass { background: linear-gradient(135deg, rgba(42, 58, 92, 0.9), rgba(17, 25, 43, 0.9)); }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff7e47, #e63e1f);
+      border-color: rgba(255, 195, 165, 0.45);
+    }
+    .btn-cyan {
+      width: 100%;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      border-color: rgba(125, 211, 252, 0.45);
+    }
+
+    /* Painel de Controles de Câmera 3D (canto inferior direito) */
+    .camera-panel {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 276px;
+      z-index: 10;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 15px 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
+    }
+
+    .camera-panel h2 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-section {
+      padding-top: 10px;
+      margin-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 7px;
+      display: block;
+    }
+
+    .seg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .mini-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 7px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .mini-btn.active {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff;
+      border-color: rgba(255, 195, 165, 0.55);
+      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
+    }
+
+    .mini-btn.preset:active {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #fff;
+    }
+
+    .slider-row { margin-bottom: 10px; }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .orbit-btn {
+      width: 100%;
+      margin-top: 2px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .orbit-btn.active {
+      background: linear-gradient(135deg, #10b981, #047857);
+      border-color: rgba(110, 231, 183, 0.5);
+    }
+
+    /* Marcador 3D customizado */
+    .pin-3d {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      border: 2px solid #fff;
+      color: #fff;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.55);
+      cursor: pointer;
+      transition: transform 0.25s ease, background 0.25s ease;
+    }
+
+    .pin-3d.active {
+      transform: scale(1.25);
+      background: linear-gradient(135deg, #ff7e47, #e63e1f);
+      box-shadow: 0 0 24px rgba(255, 92, 56, 0.85);
+    }
+
+    @media (max-width: 780px) {
+      .stops-bar, .camera-panel { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="vignette"></div>
+
+  <header class="topbar">
+    <div class="brand-pill">
+      <div class="emblema">≋</div>
+      <div class="brand-title">Belém<span>NaMão</span></div>
+      <span class="badge-3d">Tour 3D Interativo</span>
+    </div>
+    <nav class="stops-bar" id="stopsBar"></nav>
+  </header>
+
+  <section class="tour-card">
+    <div class="card-meta">
+      <span class="step-pill" id="stepLabel">Parada 1 de 5</span>
+      <span class="bairro-txt" id="bairroLabel">Cidade Velha</span>
+    </div>
+    <h1 id="titleLabel">Mercado Ver-o-Peso</h1>
+    <p id="descLabel"></p>
+    <div class="actions">
+      <button class="btn btn-glass" id="prevBtn">← Anterior</button>
+      <button class="btn btn-primary" id="nextBtn">Próxima Parada →</button>
+    </div>
+    <a class="btn btn-cyan" id="streetViewBtn" target="_blank" rel="noopener noreferrer">
+      Ver no Street View ↗
+    </a>
+  </section>
+
+  <aside class="camera-panel">
+    <h2>Câmera 3D <span style="font-size:11px;color:var(--cyan)">WebGL</span></h2>
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>Inclinação (Pitch)</span>
+        <span id="pitchVal">60°</span>
+      </div>
+      <input type="range" id="pitchRange" min="0" max="80" value="60" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>Rotação (Bearing)</span>
+        <span id="bearingVal">-25°</span>
+      </div>
+      <input type="range" id="bearingRange" min="-180" max="180" value="-25" />
+    </div>
+    <button class="btn btn-glass orbit-btn" id="orbitBtn">⟳ Ativar Órbita 360°</button>
+
+    <div class="panel-section">
+      <span class="section-title">Atalhos de Câmera</span>
+      <div class="seg-grid">
+        <button class="mini-btn preset" id="presetCloseBtn" title="Aproximar em 3D">Close-up</button>
+        <button class="mini-btn preset" id="presetPanoBtn" title="Vista panorâmica de Belém">Panorâmica</button>
+        <button class="mini-btn preset" id="presetTopBtn" title="Vista superior 2D">Topo (2D)</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <span class="section-title">Estilo do Mapa</span>
+      <div class="seg-grid" id="styleSelector">
+        <button class="mini-btn active" data-style="3d">Mapa 3D</button>
+        <button class="mini-btn" data-style="satelite">Satélite</button>
+        <button class="mini-btn" data-style="hibrido">Híbrido</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    // =========================================================================
+    // LISTA PADRÃO DE FALLBACK (usada se o HTML for aberto sem dados do roteiro)
+    // =========================================================================
+    const PARADAS_PADRAO = [
+      {
+        nome: "Mercado Ver-o-Peso",
+        bairro: "Cidade Velha • Orla do Guamá",
+        categoria: "Gastronomia & Cultura",
+        lat: -1.4522,
+        lng: -48.5034,
+        pitch: 62,
+        bearing: -25,
+        zoom: 16.8,
+        descricao:
+          "Cartão-postal histórico de 1901 às margens da Baía do Guajará. Famoso pelo Mercado de Ferro, ervas amazônicas, peixes frescos, açaí artesanal e culinária paraense."
+      },
+      {
+        nome: "Complexo Feliz Lusitânia / Forte do Presépio",
+        bairro: "Cidade Velha • Marco Zero",
+        categoria: "História & Arquitetura",
+        lat: -1.4543,
+        lng: -48.5056,
+        pitch: 64,
+        bearing: 32,
+        zoom: 17.0,
+        descricao:
+          "Berço da fundação de Belém em 1616. Reúne o Forte do Presépio, a Casa das Onze Janelas, a Igreja de Santo Alexandre e vistas panorâmicas para a baía."
+      },
+      {
+        nome: "Mangal das Garças",
+        bairro: "Cidade Velha • Margem do Guamá",
+        categoria: "Natureza Amazônica",
+        lat: -1.4646,
+        lng: -48.5050,
+        pitch: 58,
+        bearing: -45,
+        zoom: 16.6,
+        descricao:
+          "Parque ecológico com passarelas sobre os aningais, borboletário, garças e guarás soltos e o Farol de Belém com mirante de 47 metros de altura."
+      },
+      {
+        nome: "Estação das Docas",
+        bairro: "Campina • Boulevard Castilhos França",
+        categoria: "Lazer & Pôr do Sol",
+        lat: -1.4488,
+        lng: -48.5003,
+        pitch: 62,
+        bearing: 18,
+        zoom: 16.9,
+        descricao:
+          "Antigos armazéns portuários revitalizados em um complexo gastronômico e cultural à beira do rio, perfeito para apreciar o entardecer com sorvetes regionais."
+      },
+      {
+        nome: "Basílica Santuário de Nazaré",
+        bairro: "Nazaré • Praça Justo Chermont",
+        categoria: "Fé & Patrimônio",
+        lat: -1.4526,
+        lng: -48.4813,
+        pitch: 64,
+        bearing: -15,
+        zoom: 17.0,
+        descricao:
+          "Santuário neoclássico e ponto de chegada do Círio de Nazaré, uma das maiores manifestações religiosas do mundo, com vitrais e mármores italianos."
+      }
+    ];
+
+    // Estilos de mapa gratuitos (zero chave de API)
+    const ESTILOS_MAPA = {
+      "3d": "https://tiles.openfreemap.org/styles/liberty",
+      satelite: {
+        version: 8,
+        sources: {
+          "esri-imagery": {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            ],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: "Tiles © Esri"
+          }
+        },
+        layers: [{ id: "esri-imagery-layer", type: "raster", source: "esri-imagery" }]
+      },
+      hibrido: {
+        version: 8,
+        sources: {
+          "esri-imagery": {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            ],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: "Tiles © Esri"
+          },
+          "esri-transport": {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
+            ],
+            tileSize: 256,
+            maxzoom: 19
+          },
+          "esri-labels": {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+            ],
+            tileSize: 256,
+            maxzoom: 19
+          }
+        },
+        layers: [
+          { id: "esri-imagery-layer", type: "raster", source: "esri-imagery" },
+          { id: "esri-transport-layer", type: "raster", source: "esri-transport", paint: { "raster-opacity": 0.88 } },
+          { id: "esri-labels-layer", type: "raster", source: "esri-labels" }
+        ]
+      }
+    };
+
+    // Fallback offline-friendly se o estilo vetorial 3D remoto não carregar
+    const FALLBACK_RASTER_STYLE = {
+      version: 8,
+      sources: {
+        osm: {
+          type: "raster",
+          tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+          tileSize: 256,
+          attribution: "© OpenStreetMap contributors"
+        }
+      },
+      layers: [{ id: "osm-layer", type: "raster", source: "osm" }]
+    };
+
+    async function carregarParadas() {
+      try {
+        const resp = await fetch(`../data/tour_3d_roteiro.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!resp.ok) return PARADAS_PADRAO;
+        const dados = await resp.json();
+        if (!Array.isArray(dados) || dados.length === 0) return PARADAS_PADRAO;
+        const validos = dados
+          .filter((p) => p && typeof p.nome === "string" && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)))
+          .map((p, idx) => ({
+            nome: p.nome,
+            bairro: p.bairro || "Belém, PA",
+            categoria: p.categoria || "Atração",
+            lat: Number(p.lat),
+            lng: Number(p.lng),
+            pitch: Number.isFinite(Number(p.pitch)) ? Number(p.pitch) : 62,
+            bearing: Number.isFinite(Number(p.bearing)) ? Number(p.bearing) : (idx % 2 === 0 ? -25 : 25),
+            zoom: Number.isFinite(Number(p.zoom)) ? Number(p.zoom) : 16.8,
+            descricao: p.descricao || "Ponto turístico de Belém incluído no seu roteiro."
+          }));
+        return validos.length > 0 ? validos : PARADAS_PADRAO;
+      } catch (_err) {
+        return PARADAS_PADRAO;
+      }
+    }
+
+    (async function iniciarTour3D() {
+      const PARADAS = await carregarParadas();
+
+      const map = new maplibregl.Map({
+        container: "map",
+        style: ESTILOS_MAPA["3d"],
+        center: [PARADAS[0].lng, PARADAS[0].lat],
+        zoom: PARADAS[0].zoom,
+        pitch: PARADAS[0].pitch,
+        bearing: PARADAS[0].bearing,
+        antialias: true
+      });
+
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-left");
+
+      let indiceAtual = 0;
+      let estiloAtual = "3d";
+      let orbitando = false;
+      let orbitFrame = null;
+      const markers = [];
+
+      const stopsBar = document.getElementById("stopsBar");
+      const stepLabel = document.getElementById("stepLabel");
+      const bairroLabel = document.getElementById("bairroLabel");
+      const titleLabel = document.getElementById("titleLabel");
+      const descLabel = document.getElementById("descLabel");
+      const actionsRow = document.querySelector(".actions");
+      const streetViewBtn = document.getElementById("streetViewBtn");
+      const pitchRange = document.getElementById("pitchRange");
+      const pitchVal = document.getElementById("pitchVal");
+      const bearingRange = document.getElementById("bearingRange");
+      const bearingVal = document.getElementById("bearingVal");
+      const orbitBtn = document.getElementById("orbitBtn");
+
+      // Fallback automático caso o servidor de vector tiles não responda
+      map.on("error", (e) => {
+        if (e && e.error && !map._fallbackApplied && String(e.error.message || "").toLowerCase().includes("style")) {
+          map._fallbackApplied = true;
+          map.setStyle(FALLBACK_RASTER_STYLE);
+        }
+      });
+
+      function adicionarRotaNoMapa() {
+        if (PARADAS.length < 2 || map.getSource("rota-tour")) return;
+        map.addSource("rota-tour", {
+          type: "geojson",
+          data: {
+            type: "Feature",
+            geometry: {
+              type: "LineString",
+              coordinates: PARADAS.map((p) => [p.lng, p.lat])
+            }
+          }
+        });
+        map.addLayer({
+          id: "rota-tour-glow",
+          type: "line",
+          source: "rota-tour",
+          paint: { "line-color": "#38bdf8", "line-width": 7, "line-opacity": 0.25 }
+        });
+        map.addLayer({
+          id: "rota-tour-line",
+          type: "line",
+          source: "rota-tour",
+          paint: {
+            "line-color": "#ff5c38",
+            "line-width": 3,
+            "line-dasharray": [2, 1.5]
+          }
+        });
+      }
+
+      map.on("style.load", adicionarRotaNoMapa);
+
+      // Cria botões superiores e marcadores 3D conforme as paradas do roteiro
+      PARADAS.forEach((p, idx) => {
+        const chip = document.createElement("button");
+        chip.className = "stop-chip" + (idx === 0 ? " active" : "");
+        chip.textContent = `${idx + 1}. ${p.nome.split(" / ")[0]}`;
+        chip.onclick = () => irParaParada(idx);
+        stopsBar.appendChild(chip);
+
+        const el = document.createElement("div");
+        el.className = "pin-3d" + (idx === 0 ? " active" : "");
+        el.textContent = String(idx + 1);
+        el.title = p.nome;
+        el.onclick = () => irParaParada(idx);
+
+        const mk = new maplibregl.Marker({ element: el })
+          .setLngLat([p.lng, p.lat])
+          .addTo(map);
+        markers.push({ marker: mk, el });
+      });
+
+      if (actionsRow) {
+        actionsRow.style.display = PARADAS.length < 2 ? "none" : "grid";
+      }
+
+      function atualizarUI() {
+        const p = PARADAS[indiceAtual];
+        stepLabel.textContent =
+          PARADAS.length === 1
+            ? `Parada Única • ${p.categoria}`
+            : `Parada ${indiceAtual + 1} de ${PARADAS.length} • ${p.categoria}`;
+        bairroLabel.textContent = p.bairro;
+        titleLabel.textContent = p.nome;
+        descLabel.textContent = p.descricao;
+        streetViewBtn.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`;
+
+        Array.from(stopsBar.children).forEach((el, idx) => {
+          el.classList.toggle("active", idx === indiceAtual);
+        });
+        markers.forEach((item, idx) => {
+          item.el.classList.toggle("active", idx === indiceAtual);
+        });
+
+        pitchRange.value = p.pitch;
+        pitchVal.textContent = `${p.pitch}°`;
+        bearingRange.value = p.bearing;
+        bearingVal.textContent = `${p.bearing}°`;
+      }
+
+      function pararOrbita() {
+        orbitando = false;
+        orbitBtn.classList.remove("active");
+        orbitBtn.textContent = "⟳ Ativar Órbita 360°";
+        if (orbitFrame) cancelAnimationFrame(orbitFrame);
+        orbitFrame = null;
+      }
+
+      function irParaParada(idx) {
+        pararOrbita();
+        indiceAtual = (idx + PARADAS.length) % PARADAS.length;
+        const p = PARADAS[indiceAtual];
+        atualizarUI();
+        map.flyTo({
+          center: [p.lng, p.lat],
+          zoom: p.zoom,
+          pitch: p.pitch,
+          bearing: p.bearing,
+          speed: 0.9,
+          curve: 1.45,
+          essential: true
+        });
+      }
+
+      document.getElementById("prevBtn").onclick = () => irParaParada(indiceAtual - 1);
+      document.getElementById("nextBtn").onclick = () => irParaParada(indiceAtual + 1);
+
+      pitchRange.oninput = (e) => {
+        const v = Number(e.target.value);
+        pitchVal.textContent = `${v}°`;
+        map.setPitch(v);
+      };
+
+      bearingRange.oninput = (e) => {
+        pararOrbita();
+        const v = Number(e.target.value);
+        bearingVal.textContent = `${v}°`;
+        map.setBearing(v);
+      };
+
+      map.on("move", () => {
+        const p = Math.round(map.getPitch());
+        const b = Math.round(map.getBearing());
+        pitchRange.value = p;
+        pitchVal.textContent = `${p}°`;
+        bearingRange.value = b;
+        bearingVal.textContent = `${b}°`;
+      });
+
+      function animarOrbita() {
+        if (!orbitando) return;
+        map.rotateTo((map.getBearing() + 0.35) % 360, { duration: 0 });
+        orbitFrame = requestAnimationFrame(animarOrbita);
+      }
+
+      orbitBtn.onclick = () => {
+        if (orbitando) {
+          pararOrbita();
+        } else {
+          orbitando = true;
+          orbitBtn.classList.add("active");
+          orbitBtn.textContent = "⏸ Pausar Órbita 360°";
+          animarOrbita();
+        }
+      };
+
+      // Atalhos rápidos de câmera
+      document.getElementById("presetCloseBtn").onclick = () => {
+        pararOrbita();
+        map.easeTo({ zoom: 17, pitch: 65, duration: 900 });
+      };
+
+      document.getElementById("presetPanoBtn").onclick = () => {
+        pararOrbita();
+        map.easeTo({ zoom: 14.5, pitch: 50, duration: 900 });
+      };
+
+      document.getElementById("presetTopBtn").onclick = () => {
+        pararOrbita();
+        map.easeTo({ pitch: 0, bearing: 0, duration: 900 });
+      };
+
+      // Seletor de estilos em tempo real preservando câmera, rota e marcadores
+      function aplicarEstiloMapa(chave) {
+        if (!ESTILOS_MAPA[chave] || chave === estiloAtual) return;
+        estiloAtual = chave;
+        map._fallbackApplied = false;
+        document.querySelectorAll("#styleSelector .mini-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.style === chave);
+        });
+        map.setStyle(ESTILOS_MAPA[chave], { diff: false });
+      }
+
+      document.querySelectorAll("#styleSelector .mini-btn").forEach((btn) => {
+        btn.onclick = () => aplicarEstiloMapa(btn.dataset.style);
+      });
+
+      atualizarUI();
+    })();
+  </script>
+</body>
+</html>

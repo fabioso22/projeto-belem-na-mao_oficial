@@ -9,7 +9,7 @@ from pathlib import Path
 import tkinter as tk
 from typing import Dict, Tuple, Optional
 import customtkinter as ctk
-from PIL import Image, ImageColor, ImageDraw, ImageEnhance, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 # ======================================================================
 # Paleta de Cores (Tuplas para suporte automático a Modo Claro e Modo Escuro)
@@ -273,6 +273,11 @@ _CACHE_PIL_GLASS: Dict[Tuple[int, int, int, bool, str, str, bool], Image.Image] 
 _CACHE_PIL_ACAO: Dict[Tuple[str, int, int, str, bool, str, int], Image.Image] = {}
 _CACHE_PIL_EXPLORAR: Dict[Tuple[str, str, str, float, str, int, int, bool, str], Image.Image] = {}
 _CACHE_PIL_PARADA: Dict[Tuple[str, str, str, str, str, int, int, bool, str], Image.Image] = {}
+_CACHE_PIL_DESTAQUE_HOME: Dict[Tuple[str, str, str, str, int, int, bool, str, int], Image.Image] = {}
+_CACHE_PIL_CAL3D: Dict[str, Image.Image] = {}
+_CACHE_PIL_CAL_PREVIEW: Dict[Tuple[int, str, str, int, int, str, str], Image.Image] = {}
+_CACHE_CTK_CAL3D: Dict[Tuple[str, int, int], ctk.CTkImage] = {}
+_CACHE_CTK_CAL_PREVIEW: Dict[Tuple[int, str, str, int, int, str, str], ctk.CTkImage] = {}
 _CACHE_CTK_BOTAO: Dict[Tuple[str, int, int, str, bool, str, int], ctk.CTkImage] = {}
 _ULTIMO_ROOT_ID: Optional[int] = None
 
@@ -283,6 +288,8 @@ def limpar_cache_imagens_tk() -> None:
     _CACHE_CTK_IMAGENS.clear()
     _CACHE_CTK_ICONES.clear()
     _CACHE_CTK_CINEMA.clear()
+    _CACHE_CTK_CAL3D.clear()
+    _CACHE_CTK_CAL_PREVIEW.clear()
     _CACHE_CTK_BOTAO.clear()
     _ULTIMO_ROOT_ID = None
 
@@ -1435,3 +1442,461 @@ def obter_pil_card_parada_roteiro(
         _CACHE_PIL_PARADA.clear()
     _CACHE_PIL_PARADA[chave] = final
     return final
+
+
+def _desenhar_icone_oculos_pil(tamanho: int) -> Image.Image:
+    """Desenha um ícone vetorial limpo e nítido de óculos de sol com raios solares em RGBA."""
+    s = max(64, int(tamanho) * 2)
+    ic = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ic)
+
+    laranja = (255, 118, 52, 255)
+    lente = (22, 16, 20, 245)
+    reflexo = (255, 185, 130, 145)
+
+    # Raios solares sutis no canto superior esquerdo (estilo referência visual)
+    d.line([(int(s * 0.10), int(s * 0.30)), (int(s * 0.22), int(s * 0.38))], fill=laranja, width=max(4, s // 22))
+    d.line([(int(s * 0.20), int(s * 0.14)), (int(s * 0.28), int(s * 0.28))], fill=laranja, width=max(4, s // 22))
+    d.line([(int(s * 0.34), int(s * 0.10)), (int(s * 0.36), int(s * 0.24))], fill=laranja, width=max(4, s // 22))
+
+    # Corpo dos óculos desenhado horizontal e depois rotacionado suavemente
+    oc = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    od = ImageDraw.Draw(oc)
+    top_y = int(s * 0.42)
+    bot_y = int(s * 0.72)
+    frame_r = max(8, s // 14)
+
+    # Armação superior contínua + ponte nasal
+    od.rounded_rectangle((int(s * 0.12), top_y, int(s * 0.47), bot_y), radius=frame_r, fill=laranja)
+    od.rounded_rectangle((int(s * 0.53), top_y, int(s * 0.88), bot_y), radius=frame_r, fill=laranja)
+    od.rectangle((int(s * 0.44), int(s * 0.44), int(s * 0.56), int(s * 0.52)), fill=laranja)
+    od.rectangle((int(s * 0.10), top_y, int(s * 0.90), int(s * 0.48)), fill=laranja)
+
+    # Lentes escuras com reflexo diagonal
+    pad_l = max(4, s // 26)
+    od.rounded_rectangle(
+        (int(s * 0.15), top_y + pad_l, int(s * 0.44), bot_y - pad_l),
+        radius=max(4, frame_r - 3),
+        fill=lente,
+    )
+    od.rounded_rectangle(
+        (int(s * 0.56), top_y + pad_l, int(s * 0.85), bot_y - pad_l),
+        radius=max(4, frame_r - 3),
+        fill=lente,
+    )
+    od.line([(int(s * 0.20), top_y + pad_l + 4), (int(s * 0.26), bot_y - pad_l - 4)], fill=reflexo, width=max(2, s // 40))
+    od.line([(int(s * 0.61), top_y + pad_l + 4), (int(s * 0.67), bot_y - pad_l - 4)], fill=reflexo, width=max(2, s // 40))
+
+    oc_rot = oc.rotate(12, resample=Image.Resampling.BICUBIC, center=(int(s * 0.52), int(s * 0.58)))
+    ic.alpha_composite(oc_rot)
+    return ic.resize((tamanho, tamanho), Image.Resampling.LANCZOS)
+
+
+def _desenhar_icone_coco_pil(tamanho: int) -> Image.Image:
+    """Desenha um ícone vetorial nítido de coco verde com canudo listrado e folha tropical em 2x."""
+    s = max(64, int(tamanho) * 2)
+    ic = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ic)
+
+    verde_esc = (42, 132, 38, 255)
+    verde_vivo = (132, 204, 22, 255)
+    verde_luz = (190, 242, 100, 210)
+    casca_corte = (242, 224, 188, 255)
+    agua = (102, 74, 48, 240)
+    canudo_branco = (248, 250, 252, 255)
+    canudo_verm = (239, 68, 68, 255)
+
+    # Folha tropical sutil atrás
+    d.polygon(
+        [(int(s * 0.08), int(s * 0.72)), (int(s * 0.34), int(s * 0.50)), (int(s * 0.86), int(s * 0.82)), (int(s * 0.22), int(s * 0.88))],
+        fill=verde_esc,
+    )
+
+    # Canudo vermelho e branco saindo do coco
+    sx1, sy1 = int(s * 0.48), int(s * 0.44)
+    sx2, sy2 = int(s * 0.74), int(s * 0.14)
+    w_can = max(6, int(s * 0.075))
+    d.line([(sx1, sy1), (sx2, sy2)], fill=canudo_branco, width=w_can)
+    for k in range(3):
+        t0 = 0.20 + k * 0.26
+        t1 = min(0.95, t0 + 0.12)
+        px0, py0 = int(sx1 + (sx2 - sx1) * t0), int(sy1 + (sy2 - sy1) * t0)
+        px1, py1 = int(sx1 + (sx2 - sx1) * t1), int(sy1 + (sy2 - sy1) * t1)
+        d.line([(px0, py0), (px1, py1)], fill=canudo_verm, width=w_can)
+
+    # Corpo arredondado do coco verde
+    cx1, cy1, cx2, cy2 = int(s * 0.16), int(s * 0.36), int(s * 0.78), int(s * 0.88)
+    d.ellipse((cx1, cy1, cx2, cy2), fill=verde_vivo, outline=(255, 255, 255, 70), width=max(2, s // 55))
+    # Brilho lateral
+    d.arc((cx1 + int(s * 0.05), cy1 + int(s * 0.08), cx2 - int(s * 0.12), cy2 - int(s * 0.08)), start=130, end=210, fill=verde_luz, width=max(3, s // 34))
+
+    # Topo cortado do coco e abertura
+    d.ellipse((int(s * 0.24), int(s * 0.34), int(s * 0.70), int(s * 0.50)), fill=casca_corte)
+    d.ellipse((int(s * 0.35), int(s * 0.37), int(s * 0.59), int(s * 0.46)), fill=agua)
+
+    # Re-desenha o trecho inferior do canudo emergindo da abertura
+    d.line([(sx1, int(s * 0.42)), (int(sx1 + (sx2 - sx1) * 0.28), int(sy1 + (sy2 - sy1) * 0.28))], fill=canudo_branco, width=w_can)
+    return ic.resize((tamanho, tamanho), Image.Resampling.LANCZOS)
+
+
+def _carregar_fundo_featured_2x(nome_arquivo: str, w2: int, h2: int, zoom: float = 1.0) -> Image.Image:
+    """Carrega asset recortado de assets/featured/ mantendo proporção exata em 2x."""
+    caminho = Path(__file__).resolve().parents[1] / "assets" / "featured" / nome_arquivo
+    if caminho.is_file():
+        try:
+            with Image.open(caminho) as im:
+                rgb = im.convert("RGB")
+                iw, ih = rgb.size
+                target_ratio = w2 / max(1, h2)
+                src_ratio = iw / max(1, ih)
+                if src_ratio > target_ratio:
+                    crop_h = ih
+                    crop_w = int(ih * target_ratio)
+                else:
+                    crop_w = iw
+                    crop_h = int(iw / target_ratio)
+                if zoom > 1.0:
+                    crop_w = max(20, int(crop_w / zoom))
+                    crop_h = max(20, int(crop_h / zoom))
+                cx, cy = iw // 2, ih // 2
+                x1 = max(0, cx - crop_w // 2)
+                y1 = max(0, cy - crop_h // 2)
+                rgb = rgb.crop((x1, y1, min(iw, x1 + crop_w), min(ih, y1 + crop_h)))
+                return rgb.resize((w2, h2), Image.Resampling.LANCZOS).convert("RGBA")
+        except Exception:
+            pass
+    return Image.new("RGBA", (w2, h2), (19, 27, 45, 255))
+
+
+def obter_pil_card_destaque_home(
+    tipo: str,
+    eyebrow: str,
+    titulo: str,
+    subtitulo: str,
+    largura: int,
+    altura: int,
+    hover: bool = False,
+    modo: str = "dark",
+    raio: int = 16,
+) -> Image.Image:
+    """
+    Compõe os 2 cards de destaque lado a lado em 2x retina RGBA (cantos 100% transparentes):
+    - 'alta': pôr do sol Ver-o-Peso (referência) + ícone vetorial de óculos de sol + seta laranja.
+    - 'calendario': água de coco tropical (referência) + overlay escuro p/ contraste perfeito do texto.
+    """
+    largura = max(280, int(largura))
+    altura = max(140, int(altura))
+    modo_norm = "light" if str(modo).lower() == "light" else "dark"
+    chave = (str(tipo), str(eyebrow), str(titulo), str(subtitulo), largura, altura, bool(hover), modo_norm, int(raio))
+    if chave in _CACHE_PIL_DESTAQUE_HOME:
+        return _CACHE_PIL_DESTAQUE_HOME[chave]
+
+    w2, h2 = largura * 2, altura * 2
+    r2 = min(int(raio) * 2, min(w2, h2) // 2 - 2)
+    escala_h = max(0.75, min(1.35, min(w2 / 900.0, h2 / 560.0)))
+
+    if tipo == "alta":
+        base = _carregar_fundo_featured_2x("card_alta_sunset.png", w2, h2, zoom=1.035 if hover else 1.0)
+        # Gradiente radial suave apenas na esquina superior esquerda (sem borda vertical visível)
+        scrim = Image.new("RGBA", (w2, h2), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(scrim)
+        topo_h = int(h2 * 0.48)
+        limite_x = int(w2 * 0.68)
+        for y in range(topo_h):
+            py_prog = 1.0 - (y / max(1, topo_h))
+            for x in range(0, limite_x, 4):
+                px_prog = 1.0 - (x / max(1, limite_x))
+                a = int(95 * (py_prog ** 1.1) * (px_prog ** 0.9))
+                if a > 0:
+                    sd.line([(x, y), (x + 3, y)], fill=(12, 9, 16, a))
+        base = Image.alpha_composite(base, scrim)
+    else:
+        base = _carregar_fundo_featured_2x("card_coco_temporadas.png", w2, h2, zoom=1.035 if hover else 1.0)
+        scrim = Image.new("RGBA", (w2, h2), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(scrim)
+        inicio_x = int(w2 * 0.44)
+        for x in range(inicio_x, w2):
+            prog = (x - inicio_x) / max(1, (w2 - inicio_x))
+            sd.line([(x, 0), (x, h2)], fill=(7, 32, 18, int(135 * (prog ** 0.9))))
+        base = Image.alpha_composite(base, scrim)
+
+    # Aplica cantos arredondados reais (alpha=0 fora)
+    mask = Image.new("L", (w2, h2), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((1, 1, w2 - 2, h2 - 2), radius=r2, fill=255)
+    base.putalpha(mask)
+
+    draw = ImageDraw.Draw(base)
+    f_eye = _carregar_fonte_pil(max(18, int(11 * 2 * escala_h)), bold=True, titulo=False)
+    f_tit = _carregar_fonte_pil(max(28, int(20 * 2 * escala_h)), bold=True, titulo=True)
+    f_sub = _carregar_fonte_pil(max(18, int(12.5 * 2 * escala_h)), bold=False, titulo=False)
+
+    pad_x = int(22 * 2 * escala_h)
+    pad_y = int(18 * 2 * escala_h)
+
+    if tipo == "alta":
+        # Texto no topo esquerdo sobre a área escura (chapéu e óculos reais já vêm na arte)
+        max_tw = int(w2 * 0.56)
+        draw.text((pad_x, pad_y), eyebrow.upper(), font=f_eye, fill=(255, 134, 72, 255))
+        linhas_t = _quebrar_texto_pil(draw, titulo, f_tit, max_tw, max_linhas=2)
+        y_t = pad_y + int(22 * 2 * escala_h)
+        step_t = int(25 * 2 * escala_h)
+        for idx_l, linha in enumerate(linhas_t):
+            draw.text((pad_x, y_t + idx_l * step_t), linha, font=f_tit, fill=(255, 255, 255, 255))
+        y_sub = y_t + max(1, len(linhas_t)) * step_t + int(6 * 2 * escala_h)
+        draw.text((pad_x, y_sub), subtitulo, font=f_sub, fill=(226, 232, 240, 245))
+
+        # Botão circular de seta laranja no canto inferior direito
+        btn_d = int(38 * 2 * escala_h)
+        bx2 = w2 - pad_x
+        by2 = h2 - int(14 * 2 * escala_h)
+        bx1 = bx2 - btn_d
+        by1 = by2 - btn_d
+        circ_bg = (255, 118, 58, 255) if hover else (249, 115, 22, 255)
+        draw.ellipse((bx1, by1, bx2, by2), fill=circ_bg, outline=(255, 210, 180, 190 if hover else 110), width=2)
+        cx_a, cy_a = (bx1 + bx2) // 2, (by1 + by2) // 2
+        arm = int(btn_d * 0.23)
+        lw_a = max(4, int(btn_d * 0.08))
+        draw.line([(cx_a - arm, cy_a), (cx_a + arm, cy_a)], fill=(255, 255, 255, 255), width=lw_a)
+        draw.line([(cx_a + arm - int(arm * 0.65), cy_a - int(arm * 0.65)), (cx_a + arm, cy_a)], fill=(255, 255, 255, 255), width=lw_a)
+        draw.line([(cx_a + arm - int(arm * 0.65), cy_a + int(arm * 0.65)), (cx_a + arm, cy_a)], fill=(255, 255, 255, 255), width=lw_a)
+
+        border_col = (251, 146, 60, 250) if hover else (249, 115, 22, 215)
+    else:
+        # Card "Água de Coco": texto nítido deslocado à direita para não tocar na ponta do canudo
+        x_txt = int(w2 * 0.52)
+        max_tw = w2 - x_txt - pad_x
+        y_coco_eye = int(h2 * 0.14)
+        draw.text((x_txt, y_coco_eye), eyebrow.upper(), font=f_eye, fill=(190, 242, 100, 255))
+        linhas_t = _quebrar_texto_pil(draw, titulo, f_tit, max_tw, max_linhas=2)
+        y_t = int(h2 * 0.44)
+        step_t = int(25 * 2 * escala_h)
+        for idx_l, linha in enumerate(linhas_t):
+            draw.text((x_txt, y_t + idx_l * step_t), linha, font=f_tit, fill=(255, 255, 255, 255))
+        y_sub = y_t + max(1, len(linhas_t)) * step_t + int(8 * 2 * escala_h)
+        linhas_s = _quebrar_texto_pil(draw, subtitulo, f_sub, max_tw, max_linhas=2)
+        for idx_s, ls in enumerate(linhas_s):
+            draw.text((x_txt, y_sub + idx_s * int(17 * 2 * escala_h)), ls, font=f_sub, fill=(226, 232, 240, 245))
+
+        border_col = (190, 242, 100, 245) if hover else (132, 204, 22, 205)
+
+    draw.rounded_rectangle((1, 1, w2 - 2, h2 - 2), radius=r2, outline=border_col, width=4 if hover else 3)
+
+    final = base.resize((largura, altura), Image.Resampling.LANCZOS)
+    if len(_CACHE_PIL_DESTAQUE_HOME) >= 24:
+        _CACHE_PIL_DESTAQUE_HOME.clear()
+    _CACHE_PIL_DESTAQUE_HOME[chave] = final
+    return final
+
+
+def obter_pil_icone_calendario_3d(
+    nome_arquivo: str,
+    largura: int,
+    altura: Optional[int] = None,
+) -> Optional[Image.Image]:
+    """
+    Carrega uma escultura 3D PNG transparente de assets/calendar_3d/ em memória
+    e retorna um Image RGBA redimensionado com LANCZOS preservando a transparência.
+    """
+    largura = max(24, int(largura))
+    altura = max(24, int(altura if altura is not None else largura))
+
+    pil_raw = _CACHE_PIL_CAL3D.get(nome_arquivo)
+    if pil_raw is None:
+        caminho = Path(__file__).resolve().parents[1] / "assets" / "calendar_3d" / nome_arquivo
+        if not caminho.is_file():
+            return None
+        try:
+            with Image.open(caminho) as im:
+                pil_raw = im.convert("RGBA")
+            _CACHE_PIL_CAL3D[nome_arquivo] = pil_raw
+        except Exception:
+            return None
+
+    return pil_raw.resize((largura, altura), Image.Resampling.LANCZOS)
+
+
+def obter_icone_calendario_3d(
+    nome_arquivo: str,
+    largura: int,
+    altura: Optional[int] = None,
+) -> Optional[ctk.CTkImage]:
+    """
+    Carrega uma escultura 3D PNG transparente de assets/calendar_3d/ em memória
+    e retorna um CTkImage LANCZOS preservando a transparência RGBA original.
+    """
+    global _ULTIMO_ROOT_ID
+    root = getattr(ctk, "_default_root", None)
+    root_id = id(root) if root is not None else None
+    if root_id is not None and _ULTIMO_ROOT_ID is not None and _ULTIMO_ROOT_ID != root_id:
+        _CACHE_CTK_IMAGENS.clear()
+        _CACHE_CTK_ICONES.clear()
+        _CACHE_CTK_CINEMA.clear()
+        _CACHE_CTK_CAL3D.clear()
+        _CACHE_CTK_BOTAO.clear()
+    if root_id is not None:
+        _ULTIMO_ROOT_ID = root_id
+
+    largura = max(24, int(largura))
+    altura = max(24, int(altura if altura is not None else largura))
+    chave = (str(nome_arquivo), largura, altura)
+    if chave in _CACHE_CTK_CAL3D:
+        return _CACHE_CTK_CAL3D[chave]
+
+    pil_rs = obter_pil_icone_calendario_3d(nome_arquivo, largura, altura)
+    if pil_rs is None:
+        return None
+    ctk_img = ctk.CTkImage(light_image=pil_rs, dark_image=pil_rs, size=(largura, altura))
+    _CACHE_CTK_CAL3D[chave] = ctk_img
+    return ctk_img
+
+
+def obter_pil_preview_proximo_mes(
+    mes_num: int,
+    nome_mes: str,
+    texto: str,
+    largura: int,
+    altura: int,
+    modo: str = "dark",
+    hint_txt: str = "",
+) -> Image.Image:
+    """
+    Gera a imagem PIL RGBA parcial do card do próximo mês com GaussianBlur via Pillow,
+    fade alfa suave à direita e badge nítida 'A seguir' por cima, com cache em memória.
+    """
+    largura = max(180, int(largura))
+    altura = max(220, int(altura))
+    modo_norm = "light" if str(modo).lower() == "light" else "dark"
+    chave = (int(mes_num), str(nome_mes), str(texto), largura, altura, modo_norm, str(hint_txt))
+    if chave in _CACHE_PIL_CAL_PREVIEW:
+        return _CACHE_PIL_CAL_PREVIEW[chave]
+
+    # Monta um card virtual mais largo (1.78x) e recorta a metade esquerda para efeito "cartão cortado"
+    w2, h2 = largura * 2, altura * 2
+    full_w2 = int(w2 * 1.78)
+    card_bg = obter_pil_painel_glass(full_w2 // 2, h2 // 2, raio=18, hover=False, modo=modo_norm).resize(
+        (full_w2, h2), Image.Resampling.LANCZOS
+    )
+
+    draw = ImageDraw.Draw(card_bg)
+    pad = 44
+    pill_w, pill_h = 260, 56
+    pill_img = _desenhar_retangulo_degrade(
+        pill_w, pill_h, 28, (255, 126, 71), (230, 62, 31), (255, 195, 165, 110), alpha_base=245, border_w=2
+    )
+    card_bg.alpha_composite(pill_img, dest=(pad, pad))
+    draw = ImageDraw.Draw(card_bg)
+
+    f_pill = _carregar_fonte_pil(26, bold=True, titulo=True)
+    m_up = nome_mes.upper()
+    tb_p = draw.textbbox((0, 0), m_up, font=f_pill)
+    draw.text(
+        (pad + (pill_w - (tb_p[2] - tb_p[0])) // 2 - tb_p[0], pad + (pill_h - (tb_p[3] - tb_p[1])) // 2 - tb_p[1]),
+        m_up,
+        font=f_pill,
+        fill=(255, 255, 255, 255),
+    )
+
+    draw.rounded_rectangle((pad, pad + 88, pad + 6, h2 - pad - 20), radius=3, fill=(255, 92, 56, 220))
+    f_txt = _carregar_fonte_pil(26, bold=False, titulo=False)
+    txt_col = (210, 220, 236, 220) if modo_norm == "dark" else (51, 65, 85, 220)
+    linhas = _quebrar_texto_pil(draw, texto, f_txt, int(full_w2 * 0.44), max_linhas=5)
+    for i, ln in enumerate(linhas):
+        draw.text((pad + 24, pad + 92 + i * 38), ln, font=f_txt, fill=txt_col)
+
+    ico_path = Path(__file__).resolve().parents[1] / "assets" / "calendar_3d" / f"mes_{int(mes_num):02d}.png"
+    if ico_path.is_file():
+        try:
+            with Image.open(ico_path) as im_ico:
+                ico_rgba = im_ico.convert("RGBA").resize((240, 240), Image.Resampling.LANCZOS)
+                card_bg.alpha_composite(ico_rgba, dest=(w2 - 195, h2 - 260))
+        except Exception:
+            pass
+
+    slice_img = card_bg.crop((0, 0, w2, h2))
+    blurred = slice_img.filter(ImageFilter.GaussianBlur(radius=4.2))
+    blurred = ImageEnhance.Contrast(blurred).enhance(0.82)
+    blurred = ImageEnhance.Brightness(blurred).enhance(0.76 if modo_norm == "dark" else 0.94)
+
+    r2 = 36
+    mask = Image.new("L", (w2, h2), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((1, 1, w2 - 2, h2 - 2), radius=r2, fill=255)
+    mpx = mask.load()
+    fade_start = int(w2 * 0.62)
+    for x in range(fade_start, w2):
+        ratio = max(0.0, 1.0 - ((x - fade_start) / max(1, (w2 - 4 - fade_start))) ** 1.35)
+        for y in range(h2):
+            mpx[x, y] = int(mpx[x, y] * ratio)
+    blurred.putalpha(mask)
+
+    if hint_txt:
+        hd = ImageDraw.Draw(blurred)
+        f_hint = _carregar_fonte_pil(24, bold=True, titulo=False)
+        tbh = hd.textbbox((0, 0), hint_txt, font=f_hint)
+        hw = (tbh[2] - tbh[0]) + 40
+        hh = 48
+        hx = max(16, (w2 - hw) // 2 - 10)
+        hy = h2 - hh - 26
+        h_bg = (15, 23, 42, 228) if modo_norm == "dark" else (255, 255, 255, 238)
+        h_bd = (255, 92, 56, 200)
+        h_fg = (255, 255, 255, 255) if modo_norm == "dark" else (15, 23, 42, 255)
+        hd.rounded_rectangle((hx, hy, hx + hw, hy + hh), radius=24, fill=h_bg, outline=h_bd, width=2)
+        hd.text(
+            (hx + (hw - (tbh[2] - tbh[0])) // 2 - tbh[0], hy + (hh - (tbh[3] - tbh[1])) // 2 - tbh[1]),
+            hint_txt,
+            font=f_hint,
+            fill=h_fg,
+        )
+
+    final_pil = blurred.resize((largura, altura), Image.Resampling.LANCZOS)
+    if len(_CACHE_PIL_CAL_PREVIEW) >= 24:
+        _CACHE_PIL_CAL_PREVIEW.clear()
+    _CACHE_PIL_CAL_PREVIEW[chave] = final_pil
+    return final_pil
+
+
+def obter_ctk_preview_proximo_mes(
+    mes_num: int,
+    nome_mes: str,
+    texto: str,
+    largura: int,
+    altura: int,
+    modo: str = "dark",
+    hint_txt: str = "",
+) -> ctk.CTkImage:
+    """
+    Encapsula obter_pil_preview_proximo_mes em CTkImage com cache seguro para janelas Tk.
+    """
+    global _ULTIMO_ROOT_ID
+    root = getattr(ctk, "_default_root", None)
+    root_id = id(root) if root is not None else None
+    if root_id is not None and _ULTIMO_ROOT_ID is not None and _ULTIMO_ROOT_ID != root_id:
+        _CACHE_CTK_IMAGENS.clear()
+        _CACHE_CTK_ICONES.clear()
+        _CACHE_CTK_CINEMA.clear()
+        _CACHE_CTK_CAL3D.clear()
+        _CACHE_CTK_CAL_PREVIEW.clear()
+        _CACHE_CTK_BOTAO.clear()
+    if root_id is not None:
+        _ULTIMO_ROOT_ID = root_id
+
+    largura = max(180, int(largura))
+    altura = max(220, int(altura))
+    modo_norm = "light" if str(modo).lower() == "light" else "dark"
+    chave = (int(mes_num), str(nome_mes), str(texto), largura, altura, modo_norm, str(hint_txt))
+    if chave in _CACHE_CTK_CAL_PREVIEW:
+        return _CACHE_CTK_CAL_PREVIEW[chave]
+
+    final_pil = obter_pil_preview_proximo_mes(
+        mes_num,
+        nome_mes,
+        texto,
+        largura,
+        altura,
+        modo=modo_norm,
+        hint_txt=hint_txt,
+    )
+    ctk_img = ctk.CTkImage(light_image=final_pil, dark_image=final_pil, size=(largura, altura))
+    if len(_CACHE_CTK_CAL_PREVIEW) >= 24:
+        _CACHE_CTK_CAL_PREVIEW.clear()
+    _CACHE_CTK_CAL_PREVIEW[chave] = ctk_img
+    return ctk_img

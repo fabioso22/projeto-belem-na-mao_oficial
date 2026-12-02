@@ -1,0 +1,50 @@
+[
+  {
+    "id": "ver-o-peso",
+    "nome": "Mercado Ver-o-Peso",
+    "bairro": "Cidade Velha",
+    "categoria": "Gastronomia & Cultura",
+    "descricao": "A maior feira a céu aberto da América Latina • Foz do Guamá",
+    "lat": -1.4522,
+    "lng": -48.5034,
+    "pitch": 62,
+    "bearing": -25,
+    "zoom": 16.8
+  },
+  {
+    "id": "feliz-lusitania",
+    "nome": "Complexo Feliz Lusitânia",
+    "bairro": "Cidade Velha",
+    "categoria": "Cultura & História",
+    "descricao": "Marco zero de fundação de Belém em 1616 • Fortaleza e Museus",
+    "lat": -1.4543,
+    "lng": -48.5056,
+    "pitch": 64,
+    "bearing": 32,
+    "zoom": 17.0
+  },
+  {
+    "id": "mangal",
+    "nome": "Mangal das Garças",
+    "bairro": "Cidade Velha",
+    "categoria": "Natureza & Passeio",
+    "descricao": "Parque ecológico com borboletário gigante, farol e guarás",
+    "lat": -1.4646,
+    "lng": -48.505,
+    "pitch": 58,
+    "bearing": -45,
+    "zoom": 16.6
+  },
+  {
+    "id": "estacao-das-docas",
+    "nome": "Estação das Docas",
+    "bairro": "Campina",
+    "categoria": "Gastronomia & Passeio",
+    "descricao": "Galpões iluminados • Pôr do Sol, Bares e Vida Noturna no Guajará",
+    "lat": -1.4488,
+    "lng": -48.5003,
+    "pitch": 62,
+    "bearing": 18,
+    "zoom": 16.9
+  }
+]

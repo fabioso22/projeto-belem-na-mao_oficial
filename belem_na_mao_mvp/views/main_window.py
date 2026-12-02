@@ -3,6 +3,10 @@ Visual Principal do BelémNaMão — Guia Inteligente
 Design Moderno, Clean, Profissional e Atrativo baseado no Design System oficial.
 Suporte completo a i18n (PT-BR, EN, ES), Modo Claro/Escuro, Ranking Dinâmico e MySQL.
 """
+from datetime import datetime
+import json
+from pathlib import Path
+import time
 import tkinter as tk
 import tkinter.font as tkfont
 import webbrowser
@@ -85,15 +89,20 @@ from views.theme import (
     fonte_titulo,
     obter_card_cinema_categoria,
     obter_ctk_botao_degrade,
+    obter_ctk_preview_proximo_mes,
     obter_fundo_degrade_inicio,
+    obter_icone_calendario_3d,
     obter_icone_categoria,
     obter_imagem_processada,
     obter_pil_botao_acao,
     obter_pil_botao_hero,
     obter_pil_card_cinema_categoria,
+    obter_pil_card_destaque_home,
     obter_pil_card_explorar,
     obter_pil_card_parada_roteiro,
+    obter_pil_icone_calendario_3d,
     obter_pil_painel_glass,
+    obter_pil_preview_proximo_mes,
     registrar_fontes,
 )
 
@@ -629,6 +638,10 @@ class BelemNaMaoApp(ctk.CTk):
             self.mostrar_roteiro()
         elif self.aba_atual == "ranking":
             self.mostrar_mais_visitados()
+        elif self.aba_atual == "locais_alta":
+            self.mostrar_locais_em_alta()
+        elif self.aba_atual == "calendario":
+            self.mostrar_calendario_para()
         elif self.aba_atual == "detalhes" and self._local_detalhe_atual is not None:
             self.mostrar_detalhes(self._local_detalhe_atual, voltar=self._voltar_detalhe_atual)
         else:
@@ -657,6 +670,10 @@ class BelemNaMaoApp(ctk.CTk):
             self.mostrar_roteiro()
         elif self.aba_atual == "ranking":
             self.mostrar_mais_visitados()
+        elif self.aba_atual == "locais_alta":
+            self.mostrar_locais_em_alta()
+        elif self.aba_atual == "calendario":
+            self.mostrar_calendario_para()
         elif self.aba_atual == "detalhes" and self._local_detalhe_atual is not None:
             self.mostrar_detalhes(self._local_detalhe_atual, voltar=self._voltar_detalhe_atual)
 
@@ -699,12 +716,13 @@ class BelemNaMaoApp(ctk.CTk):
             else:
                 w.destroy()
 
-    def _criar_rolagem_com_degrade(self) -> ctk.CTkScrollableFrame:
+    def _criar_rolagem_com_degrade(self, master=None) -> ctk.CTkScrollableFrame:
         """Cria um CTkScrollableFrame com fundo em degradê noturno contínuo no canvas pai."""
         modo = "light" if ctk.get_appearance_mode().lower() == "light" else "dark"
         bg_fallback = "#F8FAFC" if modo == "light" else "#060b14"
 
-        rolagem = ctk.CTkScrollableFrame(self.conteudo, fg_color="transparent", corner_radius=0)
+        parent = master if master is not None else self.conteudo
+        rolagem = ctk.CTkScrollableFrame(parent, fg_color="transparent", corner_radius=0)
         parent_canvas = getattr(rolagem, "_parent_canvas", None)
         if parent_canvas is not None:
             parent_canvas.configure(bg=bg_fallback)
@@ -2162,7 +2180,17 @@ class BelemNaMaoApp(ctk.CTk):
                 texto_sequencia += f"  (+{len(nomes_curtos) - 4})"
 
             seq_h = int(42 * escala)
-            rota_h = int(44 * escala) + cover_h + int(10 * escala) + seq_h + int(12 * escala) + int(36 * escala) + int(18 * escala)
+            rota_h = (
+                int(44 * escala)
+                + cover_h
+                + int(10 * escala)
+                + seq_h
+                + int(12 * escala)
+                + int(36 * escala)
+                + int(8 * escala)
+                + int(36 * escala)
+                + int(18 * escala)
+            )
             ph_rota_glass = ImageTk.PhotoImage(obter_pil_painel_glass(right_w, rota_h, raio=16, modo=modo))
             canvas._rot_photos.append(ph_rota_glass)
             canvas.create_image(x_right, y_right, anchor="nw", image=ph_rota_glass)
@@ -2204,6 +2232,7 @@ class BelemNaMaoApp(ctk.CTk):
             rota_query = "/".join(f"{loc['nome']}+Belem+PA".replace(" ", "+") for loc in self.roteiro[:5])
             url_maps = f"https://www.google.com/maps/dir/{rota_query}" if len(self.roteiro) > 1 else f"https://maps.google.com/?q={self.roteiro[0]['nome']}+Belem"
             maps_w = cover_w
+            y_btn_maps = y_seq + seq_h + int(12 * escala)
             _make_btn(
                 t("btn_maps_rota"),
                 maps_w,
@@ -2211,7 +2240,17 @@ class BelemNaMaoApp(ctk.CTk):
                 "primary",
                 lambda u=url_maps: webbrowser.open(u),
                 x_right + side_pad,
-                y_seq + seq_h + int(12 * escala),
+                y_btn_maps,
+                10,
+            )
+            _make_btn(
+                t("btn_tour_3d"),
+                maps_w,
+                int(36 * escala),
+                "accent",
+                self._abrir_tour_3d_belem,
+                x_right + side_pad,
+                y_btn_maps + int(44 * escala),
                 10,
             )
             y_right += rota_h + int(14 * escala)
@@ -2538,6 +2577,91 @@ class BelemNaMaoApp(ctk.CTk):
         card.bind("<Enter>", lambda _e, c=card: c.configure(border_color=ACCENT_ORANGE))
         card.bind("<Leave>", lambda _e, c=card: c.configure(border_color=LINE))
 
+    def _abrir_tour_3d_belem(self):
+        """Exporta o roteiro atual para JSON local e abre o Tour 3D dinâmico no navegador."""
+        coords_locais = {
+            "ver-o-peso": (-1.4522, -48.5034, 62, -25, 16.8),
+            "feliz-lusitania": (-1.4543, -48.5056, 64, 32, 17.0),
+            "mangal": (-1.4646, -48.5050, 58, -45, 16.6),
+            "estacao-das-docas": (-1.4488, -48.5003, 62, 18, 16.9),
+            "basilica-nazare": (-1.4526, -48.4813, 64, -15, 17.0),
+            "teatro-da-paz": (-1.4525, -48.4937, 64, 20, 17.0),
+            "praca-republica": (-1.4529, -48.4945, 58, -20, 16.7),
+            "ilha-combu": (-1.4883, -48.4686, 56, 25, 15.8),
+            "bistro-guajara-noturno": (-1.4452, -48.4910, 62, -30, 16.8),
+        }
+        coords_bairros = {
+            "cidade velha": (-1.4550, -48.5045),
+            "campina": (-1.4510, -48.4970),
+            "nazaré": (-1.4526, -48.4813),
+            "umarizal": (-1.4452, -48.4910),
+            "região insular": (-1.4883, -48.4686),
+        }
+
+        paradas_payload: List[Dict[str, Any]] = []
+        for idx, loc in enumerate(self.roteiro):
+            lid = str(loc.get("id", ""))
+            meta = METADADOS_LOCAIS.get(lid, {})
+            loc_t = traduzir_local(loc, meta)
+            cats = [traduzir_categoria(c) for c in loc.get("categoria", ["Passeio"])[:2]]
+            categoria_txt = " & ".join(cats) if cats else "Belém"
+            desc = (loc_t.get("subtitulo") or loc_t.get("descricao") or loc.get("descricao") or "").strip()
+            if len(desc) > 210:
+                desc = desc[:207].rstrip() + "..."
+
+            if loc.get("lat") is not None and loc.get("lng") is not None:
+                lat = float(loc["lat"])
+                lng = float(loc["lng"])
+                pitch, bearing, zoom = 62, (-25 if idx % 2 == 0 else 25), 16.8
+            elif lid in coords_locais:
+                lat, lng, pitch, bearing, zoom = coords_locais[lid]
+            else:
+                b_key = str(loc.get("bairro", "")).strip().lower()
+                lat, lng = coords_bairros.get(b_key, (-1.4558, -48.5039))
+                pitch, bearing, zoom = 60, (-20 if idx % 2 == 0 else 20), 16.6
+
+            paradas_payload.append(
+                {
+                    "id": lid,
+                    "nome": loc.get("nome", "Atração de Belém"),
+                    "bairro": loc.get("bairro", "Belém, PA"),
+                    "categoria": categoria_txt,
+                    "descricao": desc,
+                    "lat": lat,
+                    "lng": lng,
+                    "pitch": pitch,
+                    "bearing": bearing,
+                    "zoom": zoom,
+                }
+            )
+
+        app_root = Path(__file__).resolve().parents[1]
+        pasta_data = app_root / "data"
+        pasta_data.mkdir(parents=True, exist_ok=True)
+        (pasta_data / "tour_3d_roteiro.json").write_text(
+            json.dumps(paradas_payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+        if getattr(self, "_tour_3d_port", None) is None:
+            import threading
+            from functools import partial
+            from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+            class _QuietRootHandler(SimpleHTTPRequestHandler):
+                def log_message(self, format, *args):  # noqa: A002
+                    pass
+
+            handler = partial(_QuietRootHandler, directory=str(app_root))
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            self._tour_3d_server = srv
+            self._tour_3d_port = srv.server_address[1]
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+        webbrowser.open(
+            f"http://127.0.0.1:{self._tour_3d_port}/assets/tour_3d_belem.html?v={int(time.time() * 1000)}"
+        )
+
     def _adicionar_sugestao_rapida(self, local: Dict[str, Any]):
         self.roteiro = adicionar(self.roteiro, local, usuario_id=self.usuario_id)
         self._invalidar_cache_telas()
@@ -2606,67 +2730,265 @@ class BelemNaMaoApp(ctk.CTk):
         ).pack()
 
     # ==================================================================
-    # 6. Tela "Mais Visitados" (Top 3 por Categoria)
+    # 6. Aba "Mais Visitados" (Hub Clean com 2 Cards Responsivos)
     # ==================================================================
     def mostrar_mais_visitados(self):
+        """Substitui a aba Mais Visitados por 2 cards proporcionais que abrem novas janelas."""
         self._marcar_aba_ativa("ranking")
         if "ranking" in self._telas_cache and self._telas_cache["ranking"].winfo_exists():
             self._exibir_frame_tela(self._telas_cache["ranking"])
             return
 
         self._limpar_conteudo()
-        rolagem = self._criar_rolagem_com_degrade()
-        self._telas_cache["ranking"] = rolagem
-        self._exibir_frame_tela(rolagem)
+        modo = self._modo_atual()
+        bg_fallback = "#F8FAFC" if modo == "light" else "#060b14"
 
-        inner = ctk.CTkFrame(rolagem, fg_color="transparent")
-        inner.pack(fill="x", padx=32, pady=(20, 40))
+        tela_hub = ctk.CTkFrame(self.conteudo, fg_color=bg_fallback, corner_radius=0)
+        self._telas_cache["ranking"] = tela_hub
+        self._exibir_frame_tela(tela_hub)
 
-        # Cabeçalho
-        topo = ctk.CTkFrame(inner, fg_color="transparent")
-        topo.pack(fill="x", pady=(0, 18))
+        canvas = tk.Canvas(tela_hub, highlightthickness=0, bd=0, bg=bg_fallback)
+        canvas.pack(fill="both", expand=True)
 
-        topo_esq = ctk.CTkFrame(topo, fg_color="transparent")
-        topo_esq.pack(side="left")
+        try:
+            escala = max(1.0, float(self._get_window_scaling()))
+        except Exception:
+            escala = 1.0
 
-        eyebrow_rk = ctk.CTkFrame(
-            topo_esq,
-            fg_color=PRIMARY_SOFT,
-            corner_radius=10,
-            border_width=1,
-            border_color=("#FED7AA", "#4d2722"),
+        win_w = max(720, self.winfo_width() or int(1280 * escala))
+        win_h = max(460, (self.winfo_height() - int(110 * escala)) or int(680 * escala))
+        gap_x = int(26 * escala)
+
+        def _calcular_dimensoes_hub(w_vis: int, h_vis: int):
+            pad_x = max(int(48 * escala), int(w_vis * 0.08))
+            cw_max = min(int(500 * escala), (w_vis - 2 * pad_x - gap_x) // 2)
+            cw_calc = max(int(290 * escala), cw_max)
+            ch_calc = int(cw_calc * 0.65)
+            max_ch = max(int(210 * escala), h_vis - int(90 * escala))
+            if ch_calc > max_ch:
+                ch_calc = max_ch
+                cw_calc = max(int(290 * escala), int(ch_calc / 0.65))
+            return cw_calc, ch_calc
+
+        cw_init, ch_init = _calcular_dimensoes_hub(win_w, win_h)
+
+        canvas._bg_photo = ImageTk.PhotoImage(obter_fundo_degrade_inicio(win_w, win_h, modo=modo))
+        canvas._bg_size = (win_w, win_h)
+        bg_item = canvas.create_image(0, 0, anchor="nw", image=canvas._bg_photo)
+
+        item_alta = canvas.create_image(0, 0, anchor="nw")
+        item_cal = canvas.create_image(0, 0, anchor="nw")
+        canvas._hub_photos = []
+        canvas._hub_size = (0, 0)
+        canvas._resize_job = None
+
+        def _bind_hub(item_id, img_n, img_h, callback):
+            canvas.tag_bind(item_id, "<Enter>", lambda _e: (canvas.itemconfigure(item_id, image=img_h), canvas.configure(cursor="hand2")))
+            canvas.tag_bind(item_id, "<Leave>", lambda _e: (canvas.itemconfigure(item_id, image=img_n), canvas.configure(cursor="")))
+            canvas.tag_bind(item_id, "<Button-1>", lambda _e: callback())
+
+        def _renderizar_hub(cw_t: int, ch_t: int):
+            raio_c = int(16 * escala)
+            ph_a_n = ImageTk.PhotoImage(
+                obter_pil_card_destaque_home(
+                    "alta",
+                    t("destaque_alta_eyebrow"),
+                    t("destaque_alta_titulo"),
+                    t("destaque_alta_sub"),
+                    cw_t,
+                    ch_t,
+                    hover=False,
+                    modo=modo,
+                    raio=raio_c,
+                )
+            )
+            ph_a_h = ImageTk.PhotoImage(
+                obter_pil_card_destaque_home(
+                    "alta",
+                    t("destaque_alta_eyebrow"),
+                    t("destaque_alta_titulo"),
+                    t("destaque_alta_sub"),
+                    cw_t,
+                    ch_t,
+                    hover=True,
+                    modo=modo,
+                    raio=raio_c,
+                )
+            )
+            ph_c_n = ImageTk.PhotoImage(
+                obter_pil_card_destaque_home(
+                    "calendario",
+                    t("destaque_cal_eyebrow"),
+                    t("destaque_cal_titulo"),
+                    t("destaque_cal_sub"),
+                    cw_t,
+                    ch_t,
+                    hover=False,
+                    modo=modo,
+                    raio=raio_c,
+                )
+            )
+            ph_c_h = ImageTk.PhotoImage(
+                obter_pil_card_destaque_home(
+                    "calendario",
+                    t("destaque_cal_eyebrow"),
+                    t("destaque_cal_titulo"),
+                    t("destaque_cal_sub"),
+                    cw_t,
+                    ch_t,
+                    hover=True,
+                    modo=modo,
+                    raio=raio_c,
+                )
+            )
+            canvas._hub_photos = [ph_a_n, ph_a_h, ph_c_n, ph_c_h]
+            canvas._hub_size = (cw_t, ch_t)
+            canvas.itemconfigure(item_alta, image=ph_a_n)
+            canvas.itemconfigure(item_cal, image=ph_c_n)
+            _bind_hub(item_alta, ph_a_n, ph_a_h, self.mostrar_locais_em_alta)
+            _bind_hub(item_cal, ph_c_n, ph_c_h, self.mostrar_calendario_para)
+
+        def _posicionar_hub(w_vis: int, h_vis: int):
+            w_vis = max(640, w_vis)
+            h_vis = max(360, h_vis)
+            cw_cur, ch_cur = canvas._hub_size
+            total_w = 2 * cw_cur + gap_x
+            x_start = (w_vis - total_w) // 2
+            y_start = max(int(24 * escala), (h_vis - ch_cur) // 2)
+            canvas.coords(item_alta, x_start, y_start)
+            canvas.coords(item_cal, x_start + cw_cur + gap_x, y_start)
+
+        def _atualizar_hub(w_vis: int, h_vis: int):
+            w_vis = max(320, w_vis)
+            h_vis = max(240, h_vis)
+            if canvas._bg_size != (w_vis, h_vis):
+                canvas._bg_photo = ImageTk.PhotoImage(obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo))
+                canvas._bg_size = (w_vis, h_vis)
+                canvas.itemconfigure(bg_item, image=canvas._bg_photo)
+            cw_n, ch_n = _calcular_dimensoes_hub(w_vis, h_vis)
+            cw_a, ch_a = canvas._hub_size
+            if abs(cw_n - cw_a) >= 6 or abs(ch_n - ch_a) >= 6:
+                _renderizar_hub(cw_n, ch_n)
+            _posicionar_hub(w_vis, h_vis)
+
+        def _ao_redim_hub(event):
+            _posicionar_hub(event.width, event.height)
+            if canvas._resize_job is not None:
+                canvas.after_cancel(canvas._resize_job)
+            canvas._resize_job = canvas.after(60, lambda w=event.width, h=event.height: _atualizar_hub(w, h))
+
+        _renderizar_hub(cw_init, ch_init)
+        _posicionar_hub(win_w, win_h)
+        canvas.bind("<Configure>", _ao_redim_hub)
+
+    # ==================================================================
+    # 6A. Sub-tela Interna: "Locais em Alta em Belém" (Top 3 por Categoria)
+    # ==================================================================
+    def mostrar_locais_em_alta(self):
+        """Renderiza o ranking de Locais em Alta dentro da própria janela principal sobre o degradê."""
+        self._marcar_aba_ativa("ranking")
+        self.aba_atual = "locais_alta"
+        self._limpar_conteudo()
+
+        modo = self._modo_atual()
+        bg_fallback = "#F8FAFC" if modo == "light" else "#060b14"
+        bg_glass_inner = "#FFFFFF" if modo == "light" else "#131b2d"
+        cor_titulo = "#0F172A" if modo == "light" else "#FFFFFF"
+        cor_muted = "#475569" if modo == "light" else "#CBD5E1"
+        cor_orange = "#EA580C" if modo == "light" else "#FF784E"
+        cor_cyan = "#0369A1" if modo == "light" else "#38BDF8"
+        cor_verde = "#065F46" if modo == "light" else "#34D399"
+
+        tela_rk = ctk.CTkFrame(self.conteudo, fg_color=bg_fallback, corner_radius=0)
+        tela_rk.pack(fill="both", expand=True)
+
+        canvas = tk.Canvas(tela_rk, highlightthickness=0, bd=0, bg=bg_fallback)
+        scrollbar = ctk.CTkScrollbar(tela_rk, orientation="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        try:
+            escala = max(1.0, float(self._get_window_scaling()))
+        except Exception:
+            escala = 1.0
+
+        win_w = max(960, self.winfo_width() or int(1280 * escala))
+        win_h = max(580, (self.winfo_height() - int(102 * escala)) or int(700 * escala))
+
+        canvas._escala = escala
+        canvas._modo = modo
+        canvas._bg_glass_inner = bg_glass_inner
+        canvas._cor_titulo = cor_titulo
+        canvas._cor_cyan = cor_cyan
+        canvas._cor_verde = cor_verde
+        canvas._bg_photo = None
+        canvas._bg_size = (0, 0)
+        canvas._bg_resize_job = None
+        canvas._cats_bg_photo = None
+        canvas._cats_bg_size = (0, 0)
+        canvas._fonte_bg_photo = None
+        canvas._fonte_bg_size = (0, 0)
+        canvas._rank_card_items = []
+        canvas._rank_photos = []
+
+        bg_pil = obter_fundo_degrade_inicio(win_w, win_h, modo=modo)
+        canvas._bg_photo = ImageTk.PhotoImage(bg_pil)
+        canvas._bg_size = (win_w, win_h)
+        bg_item = canvas.create_image(0, 0, anchor="nw", image=canvas._bg_photo)
+
+        def _sync_bg_y(*_args):
+            canvas.coords(bg_item, 0, canvas.canvasy(0))
+            canvas.tag_lower(bg_item)
+
+        def _on_yscroll(*args):
+            scrollbar.set(*args)
+            _sync_bg_y()
+
+        canvas.configure(yscrollcommand=_on_yscroll)
+
+        # Botão Voltar diretamente no Canvas (sem frame opaco ao redor)
+        bv_w, bv_h = int(94 * escala), int(36 * escala)
+        bv_r = int(10 * escala)
+        ph_voltar_n = ImageTk.PhotoImage(
+            obter_pil_botao_acao(t("btn_voltar"), bv_w, bv_h, estilo="glass", hover=False, modo=modo, raio=bv_r)
         )
-        eyebrow_rk.pack(anchor="w", pady=(0, 6))
-        ctk.CTkLabel(
-            eyebrow_rk,
-            text=t("ranking_eyebrow"),
-            font=fonte(10, "bold"),
-            text_color=ACCENT_ORANGE_SOFT,
-            padx=10,
-            pady=3,
-        ).pack()
-
-        ctk.CTkLabel(topo_esq, text=t("ranking_titulo"), font=fonte_titulo(28, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
-        ctk.CTkLabel(topo_esq, text=t("ranking_subtitulo"), font=fonte(13), text_color=TEXT_MUTED).pack(anchor="w")
-
-        self.badge_fonte_ranking = ctk.CTkFrame(topo, fg_color=CARD_GLASS, corner_radius=10, border_width=1, border_color=LINE)
-        self.badge_fonte_ranking.pack(side="right", pady=8)
-        self.lbl_fonte_ranking = ctk.CTkLabel(
-            self.badge_fonte_ranking,
-            text="",
-            font=fonte(11, "bold"),
-            text_color=TEXT_BRAND,
-            padx=12,
-            pady=6,
+        ph_voltar_h = ImageTk.PhotoImage(
+            obter_pil_botao_acao(t("btn_voltar"), bv_w, bv_h, estilo="glass", hover=True, modo=modo, raio=bv_r)
         )
-        self.lbl_fonte_ranking.pack()
+        canvas._hdr_photos = [ph_voltar_n, ph_voltar_h]
+        item_voltar = canvas.create_image(0, 0, anchor="nw", image=ph_voltar_n)
+        canvas.tag_bind(item_voltar, "<Enter>", lambda _e: (canvas.itemconfigure(item_voltar, image=ph_voltar_h), canvas.configure(cursor="hand2")))
+        canvas.tag_bind(item_voltar, "<Leave>", lambda _e: (canvas.itemconfigure(item_voltar, image=ph_voltar_n), canvas.configure(cursor="")))
+        canvas.tag_bind(item_voltar, "<Button-1>", lambda _e: self.mostrar_mais_visitados())
 
-        # Barra de Botões por Categoria (Todas + 5 Categorias)
-        barra_cats = ctk.CTkFrame(inner, fg_color=CARD_GLASS, corner_radius=14, border_width=1, border_color=LINE)
-        barra_cats.pack(fill="x", pady=(0, 18))
+        # Cabeçalho tipográfico direto sobre o degradê
+        f_eyebrow = tkfont.Font(family=FONT_CORPO, size=-int(10.5 * escala), weight="bold")
+        f_tit = tkfont.Font(family=FONT_TITULO, size=-int(26 * escala), weight="bold")
+        f_sub = tkfont.Font(family=FONT_CORPO, size=-int(13 * escala))
+        f_badge = tkfont.Font(family=FONT_CORPO, size=-int(11 * escala), weight="bold")
+        f_top3 = tkfont.Font(family=FONT_TITULO, size=-int(18 * escala), weight="bold")
+        canvas._f_badge = f_badge
 
-        bc_in = ctk.CTkFrame(barra_cats, fg_color="transparent")
-        bc_in.pack(fill="x", padx=18, pady=12)
+        item_eyebrow = canvas.create_text(0, 0, text=t("ranking_eyebrow").upper(), font=f_eyebrow, fill=cor_orange, anchor="nw")
+        item_titulo = canvas.create_text(0, 0, text=t("ranking_titulo"), font=f_tit, fill=cor_titulo, anchor="nw")
+        item_sub = canvas.create_text(0, 0, text=t("ranking_subtitulo"), font=f_sub, fill=cor_muted, anchor="nw")
+
+        item_fonte_bg = canvas.create_image(0, 0, anchor="nw")
+        item_fonte_txt = canvas.create_text(0, 0, text="", font=f_badge, fill=cor_cyan, anchor="center")
+        canvas._item_fonte_bg = item_fonte_bg
+        canvas._item_fonte_txt = item_fonte_txt
+
+        # Barra de Filtros por Categoria sobre painel Glassmorphism RGBA
+        item_cats_bg = canvas.create_image(0, 0, anchor="nw")
+        painel_cats = ctk.CTkFrame(
+            canvas,
+            fg_color=bg_glass_inner,
+            bg_color=bg_glass_inner,
+            corner_radius=0,
+            border_width=0,
+        )
+        bc_in = ctk.CTkFrame(painel_cats, fg_color="transparent")
+        bc_in.pack(fill="x", padx=6, pady=2)
 
         ctk.CTkLabel(bc_in, text=t("ranking_cat_label"), font=fonte(12, "bold"), text_color=TEXT_TITLE).pack(
             side="left", padx=(0, 12)
@@ -2690,11 +3012,120 @@ class BelemNaMaoApp(ctk.CTk):
             btn.pack(side="left", padx=(0, 8))
             self.ranking_cat_botoes[chave_c] = btn
 
-        self.lbl_subtitulo_top3 = ctk.CTkLabel(inner, text="", font=fonte_titulo(18, "bold"), text_color=TEXT_TITLE)
-        self.lbl_subtitulo_top3.pack(anchor="w", pady=(4, 12))
+        win_cats = canvas.create_window(0, 0, anchor="nw", window=painel_cats)
 
-        self.container_ranking = ctk.CTkFrame(inner, fg_color="transparent")
-        self.container_ranking.pack(fill="both", expand=True)
+        # Subtítulo Top 3 direto sobre o degradê
+        item_sub_top3 = canvas.create_text(0, 0, text="", font=f_top3, fill=cor_titulo, anchor="nw")
+        canvas._item_sub_top3 = item_sub_top3
+
+        def _on_mousewheel(event):
+            if self.aba_atual == "locais_alta" and canvas.winfo_exists():
+                canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+                _sync_bg_y()
+
+        canvas.bind("<MouseWheel>", _on_mousewheel)
+        canvas._mw_id = self.bind_all("<MouseWheel>", _on_mousewheel, add="+")
+
+        def _reposicionar_ranking(w_vis: int):
+            w_vis = max(720, int(w_vis))
+            pad_x = int(32 * escala)
+            content_w = w_vis - pad_x * 2
+            y_topo = int(20 * escala)
+
+            canvas.coords(item_voltar, pad_x, y_topo + int(10 * escala))
+            x_txt = pad_x + bv_w + int(16 * escala)
+            canvas.coords(item_eyebrow, x_txt, y_topo)
+            canvas.coords(item_titulo, x_txt, y_topo + int(20 * escala))
+            canvas.coords(item_sub, x_txt, y_topo + int(58 * escala))
+
+            # Badge fonte MySQL / Local à direita
+            txt_f = canvas.itemcget(item_fonte_txt, "text") or t("ranking_fonte_local")
+            badge_w = max(int(140 * escala), f_badge.measure(txt_f) + int(28 * escala))
+            badge_h = int(32 * escala)
+            if canvas._fonte_bg_size != (badge_w, badge_h):
+                fb_img = obter_pil_painel_glass(badge_w, badge_h, raio=int(10 * escala), modo=modo)
+                canvas._fonte_bg_photo = ImageTk.PhotoImage(fb_img)
+                canvas._fonte_bg_size = (badge_w, badge_h)
+                canvas.itemconfigure(item_fonte_bg, image=canvas._fonte_bg_photo)
+            bx = w_vis - pad_x - badge_w
+            by = y_topo + int(14 * escala)
+            canvas.coords(item_fonte_bg, bx, by)
+            canvas.coords(item_fonte_txt, bx + badge_w // 2, by + badge_h // 2)
+
+            # Barra de categorias glass
+            y_cats = y_topo + int(94 * escala)
+            inset_cx = int(14 * escala)
+            inset_cy = int(10 * escala)
+            painel_cats.update_idletasks()
+            cats_inner_h = max(int(42 * escala), painel_cats.winfo_reqheight())
+            cats_h = cats_inner_h + inset_cy * 2
+            if canvas._cats_bg_size != (content_w, cats_h):
+                cb_img = obter_pil_painel_glass(content_w, cats_h, raio=int(14 * escala), modo=modo)
+                canvas._cats_bg_photo = ImageTk.PhotoImage(cb_img)
+                canvas._cats_bg_size = (content_w, cats_h)
+                canvas.itemconfigure(item_cats_bg, image=canvas._cats_bg_photo)
+            canvas.coords(item_cats_bg, pad_x, y_cats)
+            canvas.coords(win_cats, pad_x + inset_cx, y_cats + inset_cy)
+            canvas.itemconfigure(win_cats, width=max(400, content_w - inset_cx * 2))
+
+            y_sub_top3 = y_cats + cats_h + int(20 * escala)
+            canvas.coords(item_sub_top3, pad_x, y_sub_top3)
+
+            y_cur = y_sub_top3 + int(34 * escala)
+            card_inset_x = int(18 * escala)
+            card_inset_y = int(14 * escala)
+            card_gap = int(14 * escala)
+            canvas._rank_photos = []
+
+            for cinfo in canvas._rank_card_items:
+                frame = cinfo["frame"]
+                frame.update_idletasks()
+                req_h = max(int(78 * escala), frame.winfo_reqheight())
+                card_h = req_h + card_inset_y * 2
+                eh_top1 = cinfo.get("pos") == 1
+                if cinfo.get("size") != (content_w, card_h):
+                    c_pil = obter_pil_painel_glass(
+                        content_w,
+                        card_h,
+                        raio=int(16 * escala),
+                        hover=eh_top1,
+                        modo=modo,
+                        cor_borda_hover="#F59E0B",
+                    )
+                    c_ph = ImageTk.PhotoImage(c_pil)
+                    cinfo["photo"] = c_ph
+                    cinfo["size"] = (content_w, card_h)
+                    canvas.itemconfigure(cinfo["bg_item"], image=c_ph)
+                canvas._rank_photos.append(cinfo["photo"])
+                canvas.coords(cinfo["bg_item"], pad_x, y_cur)
+                canvas.coords(cinfo["win_item"], pad_x + card_inset_x, y_cur + card_inset_y)
+                canvas.itemconfigure(cinfo["win_item"], width=max(400, content_w - card_inset_x * 2))
+                y_cur += card_h + card_gap
+
+            canvas.configure(scrollregion=(0, 0, w_vis, max(win_h, y_cur + int(28 * escala))))
+            _sync_bg_y()
+
+        def _atualizar_bg_ranking(w_vis: int, h_vis: int):
+            w_vis = max(320, int(w_vis))
+            h_vis = max(240, int(h_vis))
+            if canvas._bg_size != (w_vis, h_vis):
+                novo_bg = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo)
+                canvas._bg_photo = ImageTk.PhotoImage(novo_bg)
+                canvas._bg_size = (w_vis, h_vis)
+                canvas.itemconfigure(bg_item, image=canvas._bg_photo)
+            _reposicionar_ranking(w_vis)
+
+        def _ao_redim_ranking(event):
+            _reposicionar_ranking(event.width)
+            if canvas._bg_resize_job is not None:
+                canvas.after_cancel(canvas._bg_resize_job)
+            canvas._bg_resize_job = canvas.after(
+                60, lambda w=event.width, h=event.height: _atualizar_bg_ranking(w, h)
+            )
+
+        self._ranking_canvas = canvas
+        self._ranking_reposicionar = _reposicionar_ranking
+        canvas.bind("<Configure>", _ao_redim_ranking)
 
         self._renderizar_ranking()
 
@@ -2706,27 +3137,51 @@ class BelemNaMaoApp(ctk.CTk):
         self._renderizar_ranking()
 
     def _renderizar_ranking(self):
-        for w in self.container_ranking.winfo_children():
-            w.destroy()
+        canvas = getattr(self, "_ranking_canvas", None)
+        if canvas is None or not canvas.winfo_exists():
+            return
 
+        for cinfo in getattr(canvas, "_rank_card_items", []):
+            canvas.delete(cinfo["bg_item"])
+            canvas.delete(cinfo["win_item"])
+            if cinfo["frame"].winfo_exists():
+                cinfo["frame"].destroy()
+        canvas._rank_card_items = []
+        canvas._rank_photos = []
+
+        bg_glass_inner = getattr(canvas, "_bg_glass_inner", "#131b2d")
         top3, conectado_mysql = obter_top3_por_categoria_db(self.ranking_categoria)
 
-        self.lbl_fonte_ranking.configure(
+        canvas.itemconfigure(
+            canvas._item_fonte_txt,
             text=t("ranking_fonte_mysql") if conectado_mysql else t("ranking_fonte_local"),
-            text_color=ON_TERTIARY_FIXED if conectado_mysql else TEXT_BRAND,
+            fill=canvas._cor_verde if conectado_mysql else canvas._cor_cyan,
         )
 
         if self.ranking_categoria == "Todas":
-            self.lbl_subtitulo_top3.configure(text=t("ranking_top3_todas"))
+            canvas.itemconfigure(canvas._item_sub_top3, text=t("ranking_top3_todas"))
         else:
-            self.lbl_subtitulo_top3.configure(
-                text=t("ranking_top3_titulo", cat=traduzir_categoria(self.ranking_categoria))
+            canvas.itemconfigure(
+                canvas._item_sub_top3,
+                text=t("ranking_top3_titulo", cat=traduzir_categoria(self.ranking_categoria)),
             )
 
         if not top3:
-            vazio = ctk.CTkFrame(self.container_ranking, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
-            vazio.pack(fill="x", pady=16)
-            ctk.CTkLabel(vazio, text=t("ranking_vazio"), font=fonte(14), text_color=TEXT_MUTED, pady=36).pack()
+            vazio = ctk.CTkFrame(
+                canvas,
+                fg_color=bg_glass_inner,
+                bg_color=bg_glass_inner,
+                corner_radius=0,
+                border_width=0,
+            )
+            ctk.CTkLabel(vazio, text=t("ranking_vazio"), font=fonte(14), text_color=TEXT_MUTED, pady=30).pack(
+                fill="x", expand=True
+            )
+            bg_v = canvas.create_image(0, 0, anchor="nw")
+            win_v = canvas.create_window(0, 0, anchor="nw", window=vazio)
+            canvas._rank_card_items.append({"bg_item": bg_v, "win_item": win_v, "frame": vazio, "pos": 0, "size": (0, 0)})
+            w_cur = canvas.winfo_width()
+            self._ranking_reposicionar(w_cur if w_cur > 100 else max(960, self.winfo_width() or 1280))
             return
 
         max_visitas = max(item["visitas"] for item in top3) or 1
@@ -2737,16 +3192,15 @@ class BelemNaMaoApp(ctk.CTk):
             loc_obj = locais_por_id.get(item["local_id"])
 
             card = ctk.CTkFrame(
-                self.container_ranking,
-                fg_color=CARD_GLASS,
-                corner_radius=16,
-                border_width=1,
-                border_color=AMBER if pos == 1 else LINE,
+                canvas,
+                fg_color=bg_glass_inner,
+                bg_color=bg_glass_inner,
+                corner_radius=0,
+                border_width=0,
             )
-            card.pack(fill="x", pady=8)
 
             row_in = ctk.CTkFrame(card, fg_color="transparent")
-            row_in.pack(fill="x", padx=20, pady=16)
+            row_in.pack(fill="x", padx=4, pady=2)
 
             if pos == 1:
                 medalha_bg, medalha_txt, medalha_fg = "#F59E0B", f"🥇 {t('ranking_pos_1')}", "#0F172A"
@@ -2828,8 +3282,524 @@ class BelemNaMaoApp(ctk.CTk):
                     36,
                     estilo="glass",
                     raio=9,
-                    command=lambda l=loc_obj: self.mostrar_detalhes(l, voltar=self.mostrar_mais_visitados),
+                    command=lambda l=loc_obj: self.mostrar_detalhes(l, voltar=self.mostrar_locais_em_alta),
                 ).pack(side="left")
+
+            bg_c = canvas.create_image(0, 0, anchor="nw")
+            win_c = canvas.create_window(0, 0, anchor="nw", window=card)
+            canvas._rank_card_items.append({"bg_item": bg_c, "win_item": win_c, "frame": card, "pos": pos, "size": (0, 0)})
+
+        w_cur = canvas.winfo_width()
+        self._ranking_reposicionar(w_cur if w_cur > 100 else max(960, self.winfo_width() or 1280))
+
+    # ==================================================================
+    # 6B. Sub-tela Interna: "Calendário Turístico do Pará" (Foco 1 Mês + Prévia)
+    # ==================================================================
+    def mostrar_calendario_para(self):
+        """Renderiza o Calendário Turístico sobre o fundo degradê com seletor superior, card grande e prévia desfocada."""
+        self._marcar_aba_ativa("ranking")
+        self.aba_atual = "calendario"
+        self._limpar_conteudo()
+
+        if getattr(self, "_cal_mes_selecionado", None) is None:
+            self._cal_mes_selecionado = datetime.now().month
+
+        modo = self._modo_atual()
+        bg_fallback = "#F8FAFC" if modo == "light" else "#060b14"
+        bg_glass_inner = "#FFFFFF" if modo == "light" else "#131b2d"
+        cor_titulo = "#0F172A" if modo == "light" else "#FFFFFF"
+        cor_muted = "#475569" if modo == "light" else "#CBD5E1"
+        cor_orange_soft = "#EA580C" if modo == "light" else "#FF784E"
+
+        tela_cal = ctk.CTkFrame(self.conteudo, fg_color=bg_fallback, corner_radius=0)
+        tela_cal.pack(fill="both", expand=True)
+
+        canvas = tk.Canvas(tela_cal, highlightthickness=0, bd=0, bg=bg_fallback)
+        scrollbar = ctk.CTkScrollbar(tela_cal, orientation="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        try:
+            escala = max(1.0, float(self._get_window_scaling()))
+        except Exception:
+            escala = 1.0
+
+        win_w = max(960, self.winfo_width() or int(1280 * escala))
+        win_h = max(580, (self.winfo_height() - int(102 * escala)) or int(700 * escala))
+
+        canvas._escala = escala
+        canvas._modo = modo
+        canvas._bg_photo = None
+        canvas._bg_size = (0, 0)
+        canvas._bg_resize_job = None
+        canvas._barra_bg_photo = None
+        canvas._barra_bg_size = (0, 0)
+        canvas._cal_main_bg_photo = None
+        canvas._cal_main_bg_state = None
+        canvas._cal_prev_photo = None
+        canvas._cal_prev_state = None
+        canvas._cal_main_size = (int(860 * escala), int(400 * escala))
+        canvas._cal_preview_size = (int(260 * escala), int(400 * escala))
+
+        bg_pil = obter_fundo_degrade_inicio(win_w, win_h, modo=modo)
+        canvas._bg_photo = ImageTk.PhotoImage(bg_pil)
+        canvas._bg_size = (win_w, win_h)
+        bg_item = canvas.create_image(0, 0, anchor="nw", image=canvas._bg_photo)
+
+        def _sync_bg_y(*_args):
+            canvas.coords(bg_item, 0, canvas.canvasy(0))
+            canvas.tag_lower(bg_item)
+
+        def _on_yscroll(*args):
+            scrollbar.set(*args)
+            _sync_bg_y()
+
+        canvas.configure(yscrollcommand=_on_yscroll)
+
+        # 1. Cabeçalho diretamente sobre o degradê (sem frame opaco)
+        bv_w, bv_h = int(94 * escala), int(36 * escala)
+        bv_r = int(10 * escala)
+        ph_voltar_n = ImageTk.PhotoImage(
+            obter_pil_botao_acao(t("btn_voltar"), bv_w, bv_h, estilo="glass", hover=False, modo=modo, raio=bv_r)
+        )
+        ph_voltar_h = ImageTk.PhotoImage(
+            obter_pil_botao_acao(t("btn_voltar"), bv_w, bv_h, estilo="glass", hover=True, modo=modo, raio=bv_r)
+        )
+        canvas._hdr_photos = [ph_voltar_n, ph_voltar_h]
+
+        item_voltar = canvas.create_image(0, 0, anchor="nw", image=ph_voltar_n)
+        canvas.tag_bind(item_voltar, "<Enter>", lambda _e: (canvas.itemconfigure(item_voltar, image=ph_voltar_h), canvas.configure(cursor="hand2")))
+        canvas.tag_bind(item_voltar, "<Leave>", lambda _e: (canvas.itemconfigure(item_voltar, image=ph_voltar_n), canvas.configure(cursor="")))
+        canvas.tag_bind(item_voltar, "<Button-1>", lambda _e: self.mostrar_mais_visitados())
+
+        cal_w, cal_h = int(48 * escala), int(48 * escala)
+        pil_cal_hdr = obter_pil_icone_calendario_3d("header_calendario.png", cal_w, cal_h)
+        item_cal_hdr = None
+        if pil_cal_hdr is not None:
+            ph_cal_hdr = ImageTk.PhotoImage(pil_cal_hdr)
+            canvas._hdr_photos.append(ph_cal_hdr)
+            item_cal_hdr = canvas.create_image(0, 0, anchor="nw", image=ph_cal_hdr)
+
+        bar_v_item = canvas.create_rectangle(0, 0, max(2, int(3 * escala)), int(46 * escala), fill="#F97316", outline="")
+
+        f_tit = tkfont.Font(family=FONT_TITULO, size=-int(24 * escala), weight="bold")
+        f_sub = tkfont.Font(family=FONT_CORPO, size=-int(13 * escala))
+        titulo_completo = t("cal_titulo")
+        partes_tit = titulo_completo.rsplit(" ", 2)
+        if len(partes_tit) == 3:
+            parte_1 = partes_tit[0] + " "
+            parte_2 = f"{partes_tit[1]} {partes_tit[2]}"
+        else:
+            parte_1, parte_2 = titulo_completo, ""
+        parte_1_w = f_tit.measure(parte_1)
+
+        item_tit_1 = canvas.create_text(0, 0, text=parte_1, font=f_tit, fill=cor_titulo, anchor="nw")
+        item_tit_2 = canvas.create_text(0, 0, text=parte_2, font=f_tit, fill=cor_orange_soft, anchor="nw") if parte_2 else None
+        item_sub = canvas.create_text(0, 0, text=t("cal_subtitulo"), font=f_sub, fill=cor_muted, anchor="nw")
+        bar_h_item = canvas.create_rectangle(0, 0, int(56 * escala), max(3, int(4 * escala)), fill="#F97316", outline="")
+
+        ver_w, ver_h = int(180 * escala), int(78 * escala)
+        pil_ver_hdr = obter_pil_icone_calendario_3d("header_ver_o_peso.png", ver_w, ver_h)
+        item_ver_hdr = None
+        if pil_ver_hdr is not None:
+            ph_ver_hdr = ImageTk.PhotoImage(pil_ver_hdr)
+            canvas._hdr_photos.append(ph_ver_hdr)
+            item_ver_hdr = canvas.create_image(0, 0, anchor="nw", image=ph_ver_hdr)
+
+        # 2. Barra Superior de Seletor Rápido dos 12 Meses sobre Glass RGBA
+        item_barra_bg = canvas.create_image(0, 0, anchor="nw")
+        bm_grid = ctk.CTkFrame(
+            canvas,
+            fg_color=bg_glass_inner,
+            bg_color=bg_glass_inner,
+            corner_radius=0,
+            border_width=0,
+        )
+
+        mes_atual_sistema = datetime.now().month
+        self._cal_nav_botoes: Dict[int, ctk.CTkButton] = {}
+        for m in range(1, 13):
+            nome_m = t(f"cal_mes_{m}")
+            rotulo_btn = f"• {nome_m}" if m == mes_atual_sistema else nome_m
+            ativo = m == self._cal_mes_selecionado
+            btn_m = self._criar_botao_degrade(
+                bm_grid,
+                rotulo_btn,
+                88,
+                30,
+                estilo="primary" if ativo else "glass",
+                raio=10,
+                command=lambda mes=m: self._selecionar_mes_calendario(mes),
+            )
+            self._cal_nav_botoes[m] = btn_m
+
+        self._cal_nav_cols = 0
+
+        def _rearranjar_barra_meses(larg_disp: int):
+            cols = 12 if larg_disp >= int(1080 * escala) else 6
+            if cols == self._cal_nav_cols:
+                return
+            self._cal_nav_cols = cols
+            for c_i in range(12):
+                bm_grid.grid_columnconfigure(c_i, weight=1 if c_i < cols else 0)
+            for idx_m in range(1, 13):
+                b_m = self._cal_nav_botoes[idx_m]
+                b_m.grid_forget()
+                b_m.grid(row=(idx_m - 1) // cols, column=(idx_m - 1) % cols, padx=2, pady=3)
+
+        win_barra = canvas.create_window(0, 0, anchor="nw", window=bm_grid)
+
+        # 3. Palco Principal (74% Card Glass RGBA + 26% Prévia Desfocada RGBA direta no Canvas)
+        canvas._cal_main_bg_item = canvas.create_image(0, 0, anchor="nw")
+        self._cal_card_principal = ctk.CTkFrame(
+            canvas,
+            fg_color=bg_glass_inner,
+            bg_color=bg_glass_inner,
+            corner_radius=0,
+            border_width=0,
+        )
+
+        cp_in = ctk.CTkFrame(self._cal_card_principal, fg_color="transparent")
+        cp_in.pack(fill="both", expand=True, padx=10, pady=8)
+
+        # Topo do Card Principal
+        cp_topo = ctk.CTkFrame(cp_in, fg_color="transparent")
+        cp_topo.pack(fill="x", pady=(0, 18))
+
+        self._cal_lbl_pill = ctk.CTkLabel(cp_topo, text="")
+        self._cal_lbl_pill.pack(side="left")
+
+        self._cal_badge_temp = ctk.CTkFrame(cp_topo, corner_radius=10)
+        self._cal_badge_temp.pack(side="left", padx=(10, 0))
+        self._cal_lbl_temp = ctk.CTkLabel(self._cal_badge_temp, text="", font=fonte(11, "bold"), padx=12, pady=4)
+        self._cal_lbl_temp.pack()
+
+        self._cal_badge_atual = ctk.CTkFrame(
+            cp_topo,
+            fg_color=PRIMARY_SOFT,
+            corner_radius=10,
+            border_width=1,
+            border_color="#F97316",
+        )
+        self._cal_lbl_atual = ctk.CTkLabel(
+            self._cal_badge_atual,
+            text=t("cal_mes_atual"),
+            font=fonte(10, "bold"),
+            text_color=ACCENT_ORANGE_SOFT,
+            padx=10,
+            pady=3,
+        )
+        self._cal_lbl_atual.pack()
+
+        quick_nav = ctk.CTkFrame(cp_topo, fg_color="transparent")
+        quick_nav.pack(side="right")
+        self._criar_botao_degrade(
+            quick_nav,
+            "←",
+            38,
+            34,
+            estilo="glass",
+            raio=10,
+            command=lambda: self._selecionar_mes_calendario(((self._cal_mes_selecionado - 2) % 12) + 1),
+        ).pack(side="left", padx=(0, 6))
+        self._criar_botao_degrade(
+            quick_nav,
+            "→",
+            38,
+            34,
+            estilo="primary",
+            raio=10,
+            command=lambda: self._selecionar_mes_calendario((self._cal_mes_selecionado % 12) + 1),
+        ).pack(side="left")
+
+        # Corpo Central: Barra Laranja + Texto Amplo à Esquerda | Escultura 3D Grande à Direita
+        cp_body = ctk.CTkFrame(cp_in, fg_color="transparent")
+        cp_body.pack(fill="both", expand=True, pady=(4, 18))
+        cp_body.grid_columnconfigure(0, weight=58)
+        cp_body.grid_columnconfigure(1, weight=42)
+        cp_body.grid_rowconfigure(0, weight=1)
+
+        txt_wrap = ctk.CTkFrame(cp_body, fg_color="transparent")
+        txt_wrap.grid(row=0, column=0, sticky="nsew", padx=(0, 18))
+
+        ctk.CTkFrame(txt_wrap, width=4, corner_radius=2, fg_color="#F97316").pack(
+            side="left", fill="y", padx=(0, 18), pady=6
+        )
+
+        self._cal_lbl_desc = ctk.CTkLabel(
+            txt_wrap,
+            text="",
+            font=fonte(18),
+            text_color=TEXT,
+            wraplength=440,
+            justify="left",
+            anchor="w",
+        )
+        self._cal_lbl_desc.pack(side="left", fill="both", expand=True)
+
+        self._cal_lbl_ico = ctk.CTkLabel(cp_body, text="")
+        self._cal_lbl_ico.grid(row=0, column=1, sticky="se", padx=(8, 4), pady=(4, 0))
+
+        # Rodapé de Controles do Card Principal
+        cp_foot = ctk.CTkFrame(cp_in, fg_color="transparent")
+        cp_foot.pack(fill="x")
+
+        self._criar_botao_degrade(
+            cp_foot,
+            t("cal_btn_anterior"),
+            158,
+            38,
+            estilo="glass",
+            raio=10,
+            command=lambda: self._selecionar_mes_calendario(((self._cal_mes_selecionado - 2) % 12) + 1),
+        ).pack(side="left")
+
+        self._cal_lbl_contador = ctk.CTkLabel(cp_foot, text="01 / 12", font=fonte(13, "bold"), text_color=TEXT_MUTED)
+        self._cal_lbl_contador.pack(side="left", expand=True)
+
+        self._criar_botao_degrade(
+            cp_foot,
+            t("cal_btn_proximo"),
+            158,
+            38,
+            estilo="primary",
+            raio=10,
+            command=lambda: self._selecionar_mes_calendario((self._cal_mes_selecionado % 12) + 1),
+        ).pack(side="right")
+
+        win_main = canvas.create_window(0, 0, anchor="nw", window=self._cal_card_principal)
+
+        # Prévia Parcial Desfocada do Próximo Mês diretamente no Canvas (transparência RGBA real)
+        canvas._cal_prev_item = canvas.create_image(0, 0, anchor="nw")
+        canvas.tag_bind(canvas._cal_prev_item, "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
+        canvas.tag_bind(canvas._cal_prev_item, "<Leave>", lambda _e: canvas.configure(cursor=""))
+        canvas.tag_bind(
+            canvas._cal_prev_item,
+            "<Button-1>",
+            lambda _e: self._selecionar_mes_calendario((self._cal_mes_selecionado % 12) + 1),
+        )
+
+        def _on_mousewheel(event):
+            if self.aba_atual == "calendario" and canvas.winfo_exists():
+                canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+                _sync_bg_y()
+
+        canvas.bind("<MouseWheel>", _on_mousewheel)
+        canvas._mw_id = self.bind_all("<MouseWheel>", _on_mousewheel, add="+")
+
+        def _reposicionar_calendario(w_vis: int, h_vis: Optional[int] = None, atualizar_midia: bool = True):
+            w_vis = max(720, int(w_vis))
+            h_disp = max(460, int(h_vis if h_vis is not None else (canvas.winfo_height() or win_h)))
+            pad_x = int(28 * escala)
+            content_w = w_vis - pad_x * 2
+            y_topo = int(16 * escala)
+
+            # 1. Posicionar Cabeçalho no Canvas
+            x_cur = pad_x
+            canvas.coords(item_voltar, x_cur, y_topo + int(16 * escala))
+            x_cur += bv_w + int(14 * escala)
+
+            if item_cal_hdr is not None:
+                canvas.coords(item_cal_hdr, x_cur, y_topo + int(10 * escala))
+                x_cur += cal_w + int(12 * escala)
+
+            bar_v_h = int(46 * escala)
+            canvas.coords(bar_v_item, x_cur, y_topo + int(10 * escala), x_cur + max(2, int(3 * escala)), y_topo + int(10 * escala) + bar_v_h)
+            x_cur += max(2, int(3 * escala)) + int(14 * escala)
+
+            canvas.coords(item_tit_1, x_cur, y_topo + int(2 * escala))
+            if item_tit_2 is not None:
+                canvas.coords(item_tit_2, x_cur + parte_1_w, y_topo + int(2 * escala))
+            canvas.coords(item_sub, x_cur, y_topo + int(34 * escala))
+            canvas.coords(
+                bar_h_item,
+                x_cur,
+                y_topo + int(56 * escala),
+                x_cur + int(56 * escala),
+                y_topo + int(56 * escala) + max(3, int(4 * escala)),
+            )
+
+            if item_ver_hdr is not None:
+                canvas.coords(item_ver_hdr, w_vis - pad_x - ver_w, y_topo)
+
+            # 2. Barra Superior dos 12 Meses
+            y_barra = y_topo + int(82 * escala)
+            _rearranjar_barra_meses(content_w)
+            inset_bx = int(12 * escala)
+            inset_by = int(8 * escala)
+            bm_grid.update_idletasks()
+            barra_inner_h = max(int(36 * escala), bm_grid.winfo_reqheight())
+            barra_h = barra_inner_h + inset_by * 2
+            if canvas._barra_bg_size != (content_w, barra_h):
+                bb_img = obter_pil_painel_glass(content_w, barra_h, raio=int(14 * escala), modo=modo)
+                canvas._barra_bg_photo = ImageTk.PhotoImage(bb_img)
+                canvas._barra_bg_size = (content_w, barra_h)
+                canvas.itemconfigure(item_barra_bg, image=canvas._barra_bg_photo)
+            canvas.coords(item_barra_bg, pad_x, y_barra)
+            canvas.coords(win_barra, pad_x + inset_bx, y_barra + inset_by)
+            canvas.itemconfigure(win_barra, width=max(400, content_w - inset_bx * 2))
+
+            # 3. Palco Principal (Card 74% + Prévia 26%)
+            y_stage = y_barra + barra_h + int(16 * escala)
+            gap_stage = int(14 * escala)
+            main_w = int((content_w - gap_stage) * 0.74)
+            prev_w = max(int(180 * escala), content_w - gap_stage - main_w)
+
+            main_inset_x = int(20 * escala)
+            main_inset_y = int(16 * escala)
+            self._cal_lbl_desc.configure(wraplength=max(220, int((main_w - main_inset_x * 2) / escala * 0.56) - 44))
+            self._cal_card_principal.update_idletasks()
+            req_main_h = max(int(330 * escala), self._cal_card_principal.winfo_reqheight())
+            stage_h = max(req_main_h + main_inset_y * 2, min(int(440 * escala), h_disp - y_stage - int(22 * escala)))
+
+            canvas._cal_main_size = (main_w, stage_h)
+            canvas._cal_preview_size = (prev_w, stage_h)
+
+            canvas.coords(canvas._cal_main_bg_item, pad_x, y_stage)
+            canvas.coords(win_main, pad_x + main_inset_x, y_stage + main_inset_y)
+            canvas.itemconfigure(
+                win_main,
+                width=max(360, main_w - main_inset_x * 2),
+                height=max(260, stage_h - main_inset_y * 2),
+            )
+            canvas.coords(canvas._cal_prev_item, pad_x + main_w + gap_stage, y_stage)
+
+            if atualizar_midia:
+                self._atualizar_conteudo_mes_calendario()
+
+            max_bottom = y_stage + stage_h + int(22 * escala)
+            canvas.configure(scrollregion=(0, 0, w_vis, max(h_disp, max_bottom)))
+            _sync_bg_y()
+
+        def _atualizar_bg_calendario(w_vis: int, h_vis: int):
+            w_vis = max(320, int(w_vis))
+            h_vis = max(240, int(h_vis))
+            if canvas._bg_size != (w_vis, h_vis):
+                novo_bg = obter_fundo_degrade_inicio(w_vis, h_vis, modo=modo)
+                canvas._bg_photo = ImageTk.PhotoImage(novo_bg)
+                canvas._bg_size = (w_vis, h_vis)
+                canvas.itemconfigure(bg_item, image=canvas._bg_photo)
+            _reposicionar_calendario(w_vis, h_vis, atualizar_midia=True)
+
+        def _ao_redim_calendario(event):
+            _reposicionar_calendario(event.width, event.height, atualizar_midia=False)
+            if canvas._bg_resize_job is not None:
+                canvas.after_cancel(canvas._bg_resize_job)
+            canvas._bg_resize_job = canvas.after(
+                60, lambda w=event.width, h=event.height: _atualizar_bg_calendario(w, h)
+            )
+
+        self._cal_canvas = canvas
+        canvas.bind("<Configure>", _ao_redim_calendario)
+
+        if not getattr(self, "_cal_keys_bound", False):
+            self._cal_keys_bound = True
+            self.bind("<Left>", lambda _e: self.aba_atual == "calendario" and self._selecionar_mes_calendario(((self._cal_mes_selecionado - 2) % 12) + 1), add="+")
+            self.bind("<Right>", lambda _e: self.aba_atual == "calendario" and self._selecionar_mes_calendario((self._cal_mes_selecionado % 12) + 1), add="+")
+
+        self._atualizar_conteudo_mes_calendario()
+        _reposicionar_calendario(win_w, win_h, atualizar_midia=True)
+
+    def _selecionar_mes_calendario(self, mes: int):
+        """Alterna o mês exibido em foco mantendo widgets em memória sem reconstruir a tela."""
+        mes = max(1, min(12, int(mes)))
+        if mes == getattr(self, "_cal_mes_selecionado", None):
+            return
+        self._cal_mes_selecionado = mes
+        for m, btn in getattr(self, "_cal_nav_botoes", {}).items():
+            self._atualizar_botao_degrade(btn, estilo="primary" if m == mes else "glass")
+        self._atualizar_conteudo_mes_calendario()
+
+    def _atualizar_conteudo_mes_calendario(self):
+        """Atualiza o card principal glass e a prévia desfocada RGBA do mês seguinte."""
+        canvas = getattr(self, "_cal_canvas", None)
+        if canvas is None or not canvas.winfo_exists():
+            return
+        if not hasattr(self, "_cal_card_principal") or not self._cal_card_principal.winfo_exists():
+            return
+
+        m = int(getattr(self, "_cal_mes_selecionado", datetime.now().month))
+        prox = (m % 12) + 1
+        modo = getattr(canvas, "_modo", self._modo_atual())
+        escala = float(getattr(canvas, "_escala", 1.0))
+        eh_atual = m == datetime.now().month
+
+        temporada_por_mes = {
+            1: ("cal_temp_chuva", ("#E0F2FE", "#0C4A6E"), ("#0369A1", "#38BDF8"), "🌧️"),
+            2: ("cal_temp_chuva", ("#E0F2FE", "#0C4A6E"), ("#0369A1", "#38BDF8"), "🌧️"),
+            3: ("cal_temp_chuva", ("#E0F2FE", "#0C4A6E"), ("#0369A1", "#38BDF8"), "🌧️"),
+            4: ("cal_temp_chuva", ("#E0F2FE", "#0C4A6E"), ("#0369A1", "#38BDF8"), "🌧️"),
+            5: ("cal_temp_transicao", ("#FEF3C7", "#3B2506"), ("#B45309", "#FBBF24"), "⛅"),
+            6: ("cal_temp_transicao", ("#FEF3C7", "#3B2506"), ("#B45309", "#FBBF24"), "⛅"),
+            7: ("cal_temp_verao", ("#DCFCE7", "#064E3B"), ("#15803D", "#34D399"), "☀️"),
+            8: ("cal_temp_verao", ("#DCFCE7", "#064E3B"), ("#15803D", "#34D399"), "☀️"),
+            9: ("cal_temp_verao", ("#DCFCE7", "#064E3B"), ("#15803D", "#34D399"), "☀️"),
+            10: ("cal_temp_cirio", ("#FFEDD5", "#431407"), ("#C2410C", "#FB923C"), "🕯️"),
+            11: ("cal_temp_transicao", ("#FEF3C7", "#3B2506"), ("#B45309", "#FBBF24"), "⛅"),
+            12: ("cal_temp_transicao", ("#FEF3C7", "#3B2506"), ("#B45309", "#FBBF24"), "⛅"),
+        }
+
+        main_w, stage_h = getattr(canvas, "_cal_main_size", (int(860 * escala), int(400 * escala)))
+        main_state = (main_w, stage_h, eh_atual, modo)
+        if getattr(canvas, "_cal_main_bg_state", None) != main_state:
+            main_bg = obter_pil_painel_glass(
+                main_w,
+                stage_h,
+                raio=int(20 * escala),
+                hover=eh_atual,
+                modo=modo,
+                cor_borda_hover="#F97316",
+            )
+            canvas._cal_main_bg_photo = ImageTk.PhotoImage(main_bg)
+            canvas._cal_main_bg_state = main_state
+            canvas.itemconfigure(canvas._cal_main_bg_item, image=canvas._cal_main_bg_photo)
+
+        nome_mes_upper = t(f"cal_mes_{m}").upper()
+        pill_w = max(136, min(192, int(len(nome_mes_upper) * 11.5 + 44)))
+        img_pill = obter_ctk_botao_degrade(
+            nome_mes_upper,
+            pill_w,
+            36,
+            estilo="primary",
+            hover=False,
+            modo=modo,
+            raio=18,
+        )
+        self._cal_lbl_pill.configure(image=img_pill)
+
+        temp_key, badge_bg, badge_fg, icone_temp = temporada_por_mes[m]
+        self._cal_badge_temp.configure(fg_color=badge_bg)
+        self._cal_lbl_temp.configure(text=f"{icone_temp} {t(temp_key)}", text_color=badge_fg)
+
+        if eh_atual:
+            self._cal_badge_atual.pack(side="left", padx=(8, 0))
+        else:
+            self._cal_badge_atual.pack_forget()
+
+        self._cal_lbl_desc.configure(text=t(f"cal_desc_{m}"))
+        self._cal_lbl_contador.configure(text=f"{m:02d} / 12")
+
+        img_ico_3d = obter_icone_calendario_3d(f"mes_{m:02d}.png", 210, 210)
+        if img_ico_3d is not None:
+            self._cal_lbl_ico.configure(image=img_ico_3d)
+
+        pw, ph = getattr(canvas, "_cal_preview_size", (int(260 * escala), int(400 * escala)))
+        nome_prox = t(f"cal_mes_{prox}")
+        hint_txt = f"{t('cal_proximo_prefixo')} {nome_prox} →"
+        prev_state = (prox, pw, ph, modo, hint_txt)
+        if getattr(canvas, "_cal_prev_state", None) != prev_state:
+            pil_prev = obter_pil_preview_proximo_mes(
+                prox,
+                nome_prox,
+                t(f"cal_desc_{prox}"),
+                pw,
+                ph,
+                modo=modo,
+                hint_txt=hint_txt,
+            )
+            canvas._cal_prev_photo = ImageTk.PhotoImage(pil_prev)
+            canvas._cal_prev_state = prev_state
+            canvas.itemconfigure(canvas._cal_prev_item, image=canvas._cal_prev_photo)
 
     # ==================================================================
     # 7. Helper Geral de Alternância de Roteiro (compatível com i18n)
