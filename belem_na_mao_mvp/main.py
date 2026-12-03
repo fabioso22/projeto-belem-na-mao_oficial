@@ -1,3 +1,18 @@
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+os.chdir(BASE_DIR)
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+try:
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BelemNaMao.Desktop.3.0")
+except Exception:
+    pass
+
 import customtkinter as ctk
 from views.main_window import BelemNaMaoApp
 from views.admin_window import PainelAdminApp
@@ -6,17 +21,26 @@ from services.auth import JanelaLogin
 
 
 def iniciar_painel_admin(usuario=None):
-    """Abre o Painel Admin (DataInsight: Pandas + Matplotlib) com botão para voltar ao login."""
-    voltar_login = {"ativo": False}
+    """Abre o Painel Admin (DataInsight: Pandas + Matplotlib) com retorno ao app ou login."""
+    acao = {"destino": None}
 
     def ao_sair_admin():
-        voltar_login["ativo"] = True
+        acao["destino"] = "login"
         admin_app.destroy()
 
-    admin_app = PainelAdminApp(usuario=usuario, on_logout=ao_sair_admin)
+    def ao_voltar_app():
+        acao["destino"] = "turista"
+        admin_app.destroy()
+
+    admin_app = PainelAdminApp(usuario=usuario, on_logout=ao_sair_admin, on_voltar_app=ao_voltar_app)
     admin_app.mainloop()
     limpar_cache_imagens_tk()
-    return ("login", None) if voltar_login["ativo"] else (None, None)
+    if acao["destino"] == "turista":
+        u_app = {**(usuario or {"id": 1, "nome": "Visitante", "usuario": "visitante"}), "is_admin": False}
+        return ("turista", u_app)
+    if acao["destino"] == "login":
+        return ("login", None)
+    return (None, None)
 
 
 def iniciar_dashboard(usuario=None):
@@ -24,16 +48,24 @@ def iniciar_dashboard(usuario=None):
     if usuario and usuario.get("is_admin"):
         return iniciar_painel_admin(usuario)
 
-    voltar_login = {"ativo": False}
+    acao = {"destino": None}
 
     def ao_sair():
-        voltar_login["ativo"] = True
+        acao["destino"] = "login"
         app.destroy()
 
-    app = BelemNaMaoApp(usuario=usuario, on_logout=ao_sair)
+    def ao_abrir_admin():
+        acao["destino"] = "admin"
+        app.destroy()
+
+    app = BelemNaMaoApp(usuario=usuario, on_logout=ao_sair, on_open_admin=ao_abrir_admin)
     app.mainloop()
     limpar_cache_imagens_tk()
-    return ("login", None) if voltar_login["ativo"] else (None, None)
+    if acao["destino"] == "admin":
+        return ("admin", usuario)
+    if acao["destino"] == "login":
+        return ("login", None)
+    return (None, None)
 
 
 def main():

@@ -20,7 +20,7 @@ from services.analise_dados import (
 )
 from services.database import MYSQL_CONFIG
 from views.graficos_admin import desenhar_graficos_painel, mostrar_graficos_modal
-from views.theme import fonte, obter_ctk_botao_degrade
+from views.theme import aplicar_icone_janela, fonte, obter_ctk_botao_degrade
 
 # ======================================================================
 # Paleta SaaS Dark Mode + Compatibilidade Modo Claro
@@ -57,10 +57,16 @@ class PainelAdminApp(ctk.CTk):
     LARGURA = 1280
     ALTURA = 820
 
-    def __init__(self, usuario: Optional[Dict[str, Any]] = None, on_logout: Optional[Callable] = None):
+    def __init__(
+        self,
+        usuario: Optional[Dict[str, Any]] = None,
+        on_logout: Optional[Callable] = None,
+        on_voltar_app: Optional[Callable] = None,
+    ):
         super().__init__()
         self.usuario = usuario or {"id": 0, "nome": "Administrador", "usuario": "admin", "is_admin": True}
         self.on_logout = on_logout
+        self.on_voltar_app = on_voltar_app
         self.df: Optional[pd.DataFrame] = None
         self.aba_ativa: str = "resumo"
         self.modo_grafico: str = "ambos"
@@ -70,6 +76,7 @@ class PainelAdminApp(ctk.CTk):
         self.geometry(f"{self.LARGURA}x{self.ALTURA}")
         self.minsize(1100, 700)
         self.configure(fg_color=ADMIN_BG)
+        aplicar_icone_janela(self)
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
 
         self._centralizar()
@@ -98,6 +105,13 @@ class PainelAdminApp(ctk.CTk):
         plt.close("all")
         if self.on_logout:
             self.on_logout()
+        else:
+            self.destroy()
+
+    def _voltar_ao_app(self):
+        plt.close("all")
+        if self.on_voltar_app:
+            self.on_voltar_app()
         else:
             self.destroy()
 
@@ -193,6 +207,21 @@ class PainelAdminApp(ctk.CTk):
             padx=12,
             pady=6,
         ).pack()
+
+        if self.on_voltar_app:
+            ctk.CTkButton(
+                dir_box,
+                text="← Voltar ao App",
+                height=34,
+                corner_radius=8,
+                fg_color=ADMIN_ELEVATED,
+                border_width=1,
+                border_color=ADMIN_BORDER_STRONG,
+                text_color=ACCENT_CYAN_BRIGHT,
+                hover_color=ADMIN_INNER,
+                font=fonte(12, "bold"),
+                command=self._voltar_ao_app,
+            ).pack(side="left", padx=(0, 8))
 
         ctk.CTkButton(
             dir_box,

@@ -245,6 +245,26 @@ def registrar_fontes() -> bool:
     return carregou
 
 
+def aplicar_icone_janela(janela) -> None:
+    """Aplica o ícone oficial do BelémNaMão na barra de título e de tarefas (Windows)."""
+    caminho_ico = Path(__file__).resolve().parents[1] / "assets" / "belem_na_mao.ico"
+    if not caminho_ico.is_file():
+        return
+
+    def _aplicar():
+        try:
+            if janela.winfo_exists():
+                janela.iconbitmap(str(caminho_ico))
+        except Exception:
+            pass
+
+    _aplicar()
+    try:
+        janela.after(250, _aplicar)
+    except Exception:
+        pass
+
+
 def fonte_titulo(size: int = 20, weight: str = "bold") -> ctk.CTkFont:
     """Retorna fonte Plus Jakarta Sans para títulos, cabeçalhos e marca."""
     registrar_fontes()

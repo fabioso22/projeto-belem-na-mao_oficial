@@ -85,6 +85,7 @@ from views.theme import (
     TEXT_MUTED,
     TEXT_TITLE,
     _carregar_foto_local_crop_2x,
+    aplicar_icone_janela,
     fonte,
     fonte_titulo,
     obter_card_cinema_categoria,
@@ -259,17 +260,19 @@ class BelemNaMaoApp(ctk.CTk):
     LARGURA = 1220
     ALTURA = 800
 
-    def __init__(self, usuario: Optional[Dict[str, Any]] = None, on_logout: Optional[Any] = None):
+    def __init__(self, usuario: Optional[Dict[str, Any]] = None, on_logout: Optional[Any] = None, on_open_admin: Optional[Any] = None):
         super().__init__()
         self.usuario = usuario or {"id": 1, "nome": "Turista", "usuario": "turista"}
         self.usuario_id = self.usuario.get("id", 1)
         self.on_logout = on_logout
+        self.on_open_admin = on_open_admin
 
         self.title(t("app_title"))
         self.geometry(f"{self.LARGURA}x{self.ALTURA}")
         self.minsize(1060, 660)
         self.configure(fg_color=BG)
         registrar_fontes()
+        aplicar_icone_janela(self)
 
         # Estado da Aplicação (chaves canônicas independentes de idioma)
         self.locais = carregar_locais()
@@ -407,7 +410,7 @@ class BelemNaMaoApp(ctk.CTk):
 
         self.entry_busca_nav = ctk.CTkEntry(
             direita,
-            width=180,
+            width=164,
             height=34,
             corner_radius=17,
             fg_color=CARD_GLASS,
@@ -442,6 +445,17 @@ class BelemNaMaoApp(ctk.CTk):
             text_color=TEXT_MUTED,
         )
         self.lbl_ola_user.pack(side="left", padx=(2, 8))
+
+        self.btn_admin_nav = self._criar_botao_degrade(
+            direita,
+            "Admin",
+            68,
+            34,
+            estilo="accent",
+            raio=10,
+            command=self._abrir_painel_admin,
+        )
+        self.btn_admin_nav.pack(side="left", padx=(0, 6))
 
         self.btn_sair_nav = self._criar_botao_degrade(
             direita,
@@ -605,6 +619,8 @@ class BelemNaMaoApp(ctk.CTk):
 
         nome_user = self.usuario.get("nome", "Turista").split()[0]
         self.lbl_ola_user.configure(text=t("ola_usuario", nome=nome_user))
+        if hasattr(self, "btn_admin_nav"):
+            self._atualizar_botao_degrade(self.btn_admin_nav, texto="Admin")
         self._atualizar_botao_degrade(self.btn_sair_nav, texto=t("btn_sair"))
 
         self.lbl_rodape_info.configure(text=t("rodape_texto"))
@@ -683,6 +699,11 @@ class BelemNaMaoApp(ctk.CTk):
             self.on_logout()
         else:
             self.destroy()
+
+    def _abrir_painel_admin(self):
+        """Abre o Painel Admin (DataInsight) encerrando a janela atual com segurança."""
+        if self.on_open_admin:
+            self.on_open_admin()
 
     def _marcar_aba_ativa(self, chave_aba: str):
         """Atualiza a aparência em degradê dos botões de navegação para a aba selecionada."""

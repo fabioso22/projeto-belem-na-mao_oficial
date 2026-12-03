@@ -39,6 +39,7 @@ from views.theme import (
     TEXT_LIGHT,
     TEXT_MUTED,
     TEXT_TITLE,
+    aplicar_icone_janela,
     fonte,
     obter_ctk_botao_degrade,
     obter_fundo_degrade_inicio,
@@ -154,6 +155,7 @@ class JanelaCadastro(ctk.CTkToplevel):
         self.geometry("440x650")
         self.minsize(400, 580)
         self.configure(fg_color=BG)
+        aplicar_icone_janela(self)
         self.transient(parent)
         self.grab_set()
 
@@ -296,6 +298,7 @@ class JanelaLogin(ctk.CTk):
         self.minsize(860, 660)
         self.configure(fg_color=BG)
         registrar_fontes()
+        aplicar_icone_janela(self)
 
         self._bg_resize_job = None
 
