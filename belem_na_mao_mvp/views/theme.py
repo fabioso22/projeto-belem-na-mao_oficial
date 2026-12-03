@@ -1920,3 +1920,43 @@ def obter_ctk_preview_proximo_mes(
         _CACHE_CTK_CAL_PREVIEW.clear()
     _CACHE_CTK_CAL_PREVIEW[chave] = ctk_img
     return ctk_img
+
+
+def obter_avatar_guia_3d(tamanho: int = 38) -> ctk.CTkImage:
+    """
+    Retorna o avatar circular 3D do Guia BelémNaMão em cache (usa assets/guia_avatar_3d.png
+    se existir, ou compõe com o chapéu 3D regional de assets/calendar_3d/mes_05.png).
+    """
+    tamanho = max(24, int(tamanho))
+    chave = ("__guia_avatar_3d__", tamanho, tamanho)
+    if chave in _CACHE_CTK_CAL3D:
+        return _CACHE_CTK_CAL3D[chave]
+
+    s2 = tamanho * 2
+    base = Image.new("RGBA", (s2, s2), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(base)
+    draw.ellipse((2, 2, s2 - 3, s2 - 3), fill=(19, 27, 45, 255), outline=(255, 92, 56, 255), width=4)
+
+    assets_dir = Path(__file__).resolve().parents[1] / "assets"
+    candidatos = [assets_dir / "guia_avatar_3d.png", assets_dir / "calendar_3d" / "mes_05.png"]
+    for cand in candidatos:
+        if cand.is_file():
+            try:
+                with Image.open(cand) as im:
+                    ico = im.convert("RGBA")
+                pad = int(s2 * 0.14)
+                ico_rs = ico.resize((s2 - pad * 2, s2 - pad * 2), Image.Resampling.LANCZOS)
+                mask = Image.new("L", (s2, s2), 0)
+                ImageDraw.Draw(mask).ellipse((4, 4, s2 - 5, s2 - 5), fill=255)
+                layer = Image.new("RGBA", (s2, s2), (0, 0, 0, 0))
+                layer.paste(ico_rs, (pad, pad), ico_rs)
+                layer.putalpha(Image.composite(layer.split()[3], Image.new("L", (s2, s2), 0), mask))
+                base = Image.alpha_composite(base, layer)
+                break
+            except Exception:
+                pass
+
+    final_pil = base.resize((tamanho, tamanho), Image.Resampling.LANCZOS)
+    ctk_img = ctk.CTkImage(light_image=final_pil, dark_image=final_pil, size=(tamanho, tamanho))
+    _CACHE_CTK_CAL3D[chave] = ctk_img
+    return ctk_img

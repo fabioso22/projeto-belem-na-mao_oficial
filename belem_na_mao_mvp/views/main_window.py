@@ -16,7 +16,9 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageTk
 
 from services.catalogo import buscar_locais, carregar_locais, rotulo_preco
+from services.assistente_guia import responder_pergunta_guia
 from services.database import obter_top3_por_categoria_db
+from services.recomendacao_sazonal import obter_recomendacao_mes
 from services.i18n import (
     IDIOMAS_DISPONIVEIS,
     ROTULOS_IDIOMA,
@@ -88,6 +90,7 @@ from views.theme import (
     aplicar_icone_janela,
     fonte,
     fonte_titulo,
+    obter_avatar_guia_3d,
     obter_card_cinema_categoria,
     obter_ctk_botao_degrade,
     obter_ctk_preview_proximo_mes,
@@ -551,16 +554,8 @@ class BelemNaMaoApp(ctk.CTk):
         inner = ctk.CTkFrame(self.footer, fg_color="transparent")
         inner.pack(fill="both", expand=True, padx=(28, 42))
 
-        self.lbl_rodape_info = ctk.CTkLabel(
-            inner,
-            text=t("rodape_texto"),
-            font=fonte(11),
-            text_color=TEXT_MUTED,
-        )
-        self.lbl_rodape_info.pack(side="left", fill="y")
-
         lang_box = ctk.CTkFrame(inner, fg_color="transparent")
-        lang_box.pack(side="right", fill="y")
+        lang_box.pack(side="left", fill="y")
 
         self.lbl_idioma_rodape = ctk.CTkLabel(
             lang_box,
@@ -623,8 +618,12 @@ class BelemNaMaoApp(ctk.CTk):
             self._atualizar_botao_degrade(self.btn_admin_nav, texto="Admin")
         self._atualizar_botao_degrade(self.btn_sair_nav, texto=t("btn_sair"))
 
-        self.lbl_rodape_info.configure(text=t("rodape_texto"))
         self.lbl_idioma_rodape.configure(text=f"🌐 {t('idioma_label')}")
+        if hasattr(self, "_btn_guia_flutuante") and self._btn_guia_flutuante.winfo_exists():
+            self._btn_guia_flutuante.configure(text=f"  {t('chat_btn_label')}")
+        if hasattr(self, "_painel_chat_guia") and self._painel_chat_guia is not None and self._painel_chat_guia.winfo_exists():
+            self._fechar_painel_chat_guia()
+            self._abrir_painel_chat_guia()
 
         idioma_ativo = get_idioma()
         for codigo, btn in self.lang_botoes.items():
@@ -713,6 +712,208 @@ class BelemNaMaoApp(ctk.CTk):
             self._atualizar_botao_degrade(btn, estilo="primary" if ativo else "glass")
         if hasattr(self, "btn_salvos_pill"):
             self.btn_salvos_pill.configure(text=t("btn_salvos_nav", n=len(self.roteiro)))
+        self._atualizar_visibilidade_guia_flutuante(chave_aba == "ranking")
+
+    # ==================================================================
+    # Assistente Flutuante "Pergunte ao Guia" (Exclusivo de Mais Visitados)
+    # ==================================================================
+    def _atualizar_visibilidade_guia_flutuante(self, exibir: bool):
+        """Exibe o botão flutuante do assistente apenas na aba Mais Visitados; oculta e fecha chat nas demais."""
+        if not exibir:
+            self._fechar_painel_chat_guia()
+            if hasattr(self, "_btn_guia_flutuante") and self._btn_guia_flutuante.winfo_exists():
+                self._btn_guia_flutuante.place_forget()
+            return
+
+        if not hasattr(self, "_btn_guia_flutuante") or not self._btn_guia_flutuante.winfo_exists():
+            avatar_btn = obter_avatar_guia_3d(34)
+            self._btn_guia_flutuante = ctk.CTkButton(
+                self,
+                text=f"  {t('chat_btn_label')}",
+                image=avatar_btn,
+                compound="left",
+                height=48,
+                corner_radius=24,
+                fg_color=("#FFFFFF", "#161f33"),
+                hover_color=("#FFF7ED", "#1f2b47"),
+                border_width=2,
+                border_color="#FF5C38",
+                text_color=TEXT_TITLE,
+                font=fonte(13, "bold"),
+                cursor="hand2",
+                command=self._alternar_painel_chat_guia,
+            )
+        else:
+            self._btn_guia_flutuante.configure(text=f"  {t('chat_btn_label')}")
+
+        self._btn_guia_flutuante.place(relx=1.0, rely=1.0, x=-24, y=-58, anchor="se")
+        self._btn_guia_flutuante.lift()
+
+    def _alternar_painel_chat_guia(self):
+        painel = getattr(self, "_painel_chat_guia", None)
+        if painel is not None and painel.winfo_exists():
+            self._fechar_painel_chat_guia()
+        else:
+            self._abrir_painel_chat_guia()
+
+    def _fechar_painel_chat_guia(self):
+        painel = getattr(self, "_painel_chat_guia", None)
+        if painel is not None and painel.winfo_exists():
+            painel.destroy()
+        self._painel_chat_guia = None
+
+    def _abrir_painel_chat_guia(self):
+        """Abre o painel flutuante de chat do Guia BelémNaMão no canto inferior direito."""
+        self._fechar_painel_chat_guia()
+
+        painel = ctk.CTkFrame(
+            self,
+            width=384,
+            height=490,
+            corner_radius=18,
+            fg_color=("#FFFFFF", "#111827"),
+            border_width=1,
+            border_color=("#CBD5E1", "#2b3954"),
+        )
+        painel.pack_propagate(False)
+        painel.place(relx=1.0, rely=1.0, x=-24, y=-58, anchor="se")
+        painel.lift()
+        self._painel_chat_guia = painel
+
+        # Cabeçalho do chat
+        hdr = ctk.CTkFrame(
+            painel,
+            fg_color=("#F8FAFC", "#161f33"),
+            corner_radius=16,
+            height=62,
+        )
+        hdr.pack(fill="x", padx=8, pady=(8, 4))
+        hdr.pack_propagate(False)
+
+        ctk.CTkLabel(hdr, text="", image=obter_avatar_guia_3d(38)).pack(side="left", padx=(12, 10))
+        hdr_txt = ctk.CTkFrame(hdr, fg_color="transparent")
+        hdr_txt.pack(side="left", fill="both", expand=True, pady=8)
+        ctk.CTkLabel(hdr_txt, text=t("chat_titulo"), font=fonte_titulo(14, "bold"), text_color=TEXT_TITLE).pack(anchor="w")
+        ctk.CTkLabel(hdr_txt, text=t("chat_subtitulo"), font=fonte(11), text_color=TEXT_MUTED).pack(anchor="w")
+
+        ctk.CTkButton(
+            hdr,
+            text="✕",
+            width=30,
+            height=30,
+            corner_radius=15,
+            fg_color="transparent",
+            hover_color=("#E2E8F0", "#26324d"),
+            text_color=TEXT_MUTED,
+            font=fonte(13, "bold"),
+            command=self._fechar_painel_chat_guia,
+        ).pack(side="right", padx=10)
+
+        # Histórico com scroll
+        self._chat_scroll = ctk.CTkScrollableFrame(
+            painel,
+            fg_color="transparent",
+            corner_radius=0,
+        )
+        self._chat_scroll.pack(fill="both", expand=True, padx=10, pady=(4, 6))
+
+        # Boas-vindas
+        self._adicionar_bolha_chat(t("chat_boas_vindas"), usuario=False)
+
+        # 3 Perguntas sugeridas clicáveis
+        sug_wrap = ctk.CTkFrame(self._chat_scroll, fg_color="transparent")
+        sug_wrap.pack(fill="x", pady=(2, 8))
+        for k_sug in ("chat_sug_1", "chat_sug_2", "chat_sug_3"):
+            txt_sug = t(k_sug)
+            ctk.CTkButton(
+                sug_wrap,
+                text=f"💬  {txt_sug}",
+                height=32,
+                corner_radius=12,
+                anchor="w",
+                fg_color=("#FFF7ED", "#1b253b"),
+                hover_color=("#FFEDD5", "#263554"),
+                border_width=1,
+                border_color=("#FDBA74", "#3b4c6e"),
+                text_color=("#C2410C", "#FDBA74"),
+                font=fonte(12, "bold"),
+                cursor="hand2",
+                command=lambda p=txt_sug: self._enviar_pergunta_chat(p),
+            ).pack(fill="x", pady=3)
+
+        # Barra de entrada + botão Enviar
+        inp_bar = ctk.CTkFrame(painel, fg_color="transparent")
+        inp_bar.pack(fill="x", padx=10, pady=(4, 10))
+
+        self._chat_entry = ctk.CTkEntry(
+            inp_bar,
+            height=38,
+            corner_radius=12,
+            fg_color=("#F1F5F9", "#192338"),
+            border_color=LINE,
+            text_color=TEXT_TITLE,
+            placeholder_text=t("chat_placeholder"),
+            placeholder_text_color=TEXT_LIGHT,
+            font=fonte(12),
+        )
+        self._chat_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self._chat_entry.bind("<Return>", lambda _e: self._enviar_pergunta_chat())
+
+        self._criar_botao_degrade(
+            inp_bar,
+            t("chat_btn_enviar"),
+            76,
+            38,
+            estilo="primary",
+            raio=12,
+            command=self._enviar_pergunta_chat,
+        ).pack(side="right")
+
+        self._chat_entry.focus_set()
+
+    def _adicionar_bolha_chat(self, texto: str, usuario: bool = False):
+        if not hasattr(self, "_chat_scroll") or not self._chat_scroll.winfo_exists():
+            return
+        row = ctk.CTkFrame(self._chat_scroll, fg_color="transparent")
+        row.pack(fill="x", pady=4)
+        bolha = ctk.CTkFrame(
+            row,
+            fg_color="#FF5C38" if usuario else ("#F1F5F9", "#192338"),
+            corner_radius=14,
+            border_width=0 if usuario else 1,
+            border_color=LINE,
+        )
+        bolha.pack(side="right" if usuario else "left", padx=(36, 2) if usuario else (2, 24))
+        ctk.CTkLabel(
+            bolha,
+            text=texto,
+            font=fonte(12),
+            text_color="#FFFFFF" if usuario else TEXT_TITLE,
+            wraplength=286,
+            justify="left",
+            anchor="w",
+            padx=12,
+            pady=8,
+        ).pack()
+        self._chat_scroll.update_idletasks()
+        try:
+            self._chat_scroll._parent_canvas.yview_moveto(1.0)
+        except Exception:
+            pass
+
+    def _enviar_pergunta_chat(self, texto_forcado: Optional[str] = None):
+        if texto_forcado is not None:
+            pergunta = texto_forcado.strip()
+        elif hasattr(self, "_chat_entry") and self._chat_entry.winfo_exists():
+            pergunta = self._chat_entry.get().strip()
+            self._chat_entry.delete(0, "end")
+        else:
+            return
+        if not pergunta:
+            return
+        self._adicionar_bolha_chat(pergunta, usuario=True)
+        resposta = responder_pergunta_guia(pergunta)
+        self._adicionar_bolha_chat(resposta, usuario=False)
 
     def _invalidar_cache_telas(self):
         """Remove telas em cache quando o idioma ou o roteiro é alterado."""
@@ -3561,6 +3762,44 @@ class BelemNaMaoApp(ctk.CTk):
         self._cal_lbl_ico = ctk.CTkLabel(cp_body, text="")
         self._cal_lbl_ico.grid(row=0, column=1, sticky="se", padx=(8, 4), pady=(4, 0))
 
+        # Caixa Discreta de Recomendação Inteligente e Tendência de Preços (baseada no banco)
+        self._cal_rec_box = ctk.CTkFrame(
+            cp_in,
+            fg_color=("#F8FAFC", "#0e1525"),
+            corner_radius=12,
+            border_width=1,
+            border_color=LINE,
+        )
+        self._cal_rec_box.pack(fill="x", pady=(0, 14))
+
+        rec_in = ctk.CTkFrame(self._cal_rec_box, fg_color="transparent")
+        rec_in.pack(fill="x", padx=14, pady=10)
+
+        rec_top = ctk.CTkFrame(rec_in, fg_color="transparent")
+        rec_top.pack(fill="x", pady=(0, 5))
+
+        self._cal_rec_badge = ctk.CTkFrame(rec_top, corner_radius=8)
+        self._cal_rec_badge.pack(side="left")
+        self._cal_rec_lbl_badge = ctk.CTkLabel(
+            self._cal_rec_badge,
+            text="",
+            font=fonte(11, "bold"),
+            padx=10,
+            pady=3,
+        )
+        self._cal_rec_lbl_badge.pack()
+
+        self._cal_rec_lbl_dica = ctk.CTkLabel(
+            rec_in,
+            text="",
+            font=fonte(12),
+            text_color=TEXT_MUTED,
+            wraplength=560,
+            justify="left",
+            anchor="w",
+        )
+        self._cal_rec_lbl_dica.pack(fill="x", anchor="w")
+
         # Rodapé de Controles do Card Principal
         cp_foot = ctk.CTkFrame(cp_in, fg_color="transparent")
         cp_foot.pack(fill="x")
@@ -3669,9 +3908,10 @@ class BelemNaMaoApp(ctk.CTk):
             main_inset_x = int(20 * escala)
             main_inset_y = int(16 * escala)
             self._cal_lbl_desc.configure(wraplength=max(220, int((main_w - main_inset_x * 2) / escala * 0.56) - 44))
+            self._cal_rec_lbl_dica.configure(wraplength=max(260, int((main_w - main_inset_x * 2) / escala) - 68))
             self._cal_card_principal.update_idletasks()
-            req_main_h = max(int(330 * escala), self._cal_card_principal.winfo_reqheight())
-            stage_h = max(req_main_h + main_inset_y * 2, min(int(440 * escala), h_disp - y_stage - int(22 * escala)))
+            req_main_h = max(int(360 * escala), self._cal_card_principal.winfo_reqheight())
+            stage_h = max(req_main_h + main_inset_y * 2, min(int(480 * escala), h_disp - y_stage - int(22 * escala)))
 
             canvas._cal_main_size = (main_w, stage_h)
             canvas._cal_preview_size = (prev_w, stage_h)
@@ -3799,6 +4039,24 @@ class BelemNaMaoApp(ctk.CTk):
 
         self._cal_lbl_desc.configure(text=t(f"cal_desc_{m}"))
         self._cal_lbl_contador.configure(text=f"{m:02d} / 12")
+
+        # Atualiza recomendação inteligente e tendência de preços baseada no banco
+        rec = obter_recomendacao_mes(m)
+        estilos_rec = {
+            "alta": (("#FFEDD5", "#431407"), ("#C2410C", "#FB923C"), ("#FDBA74", "#7C2D12")),
+            "moderado": (("#E0F2FE", "#0C4A6E"), ("#0369A1", "#38BDF8"), ("#BAE6FD", "#1E3A5F")),
+            "economia": (("#DCFCE7", "#064E3B"), ("#15803D", "#34D399"), ("#86EFAC", "#065F46")),
+        }
+        rec_bg, rec_fg, rec_bd = estilos_rec.get(rec["nivel"], estilos_rec["moderado"])
+        self._cal_rec_box.configure(border_color=rec_bd)
+        self._cal_rec_badge.configure(fg_color=rec_bg)
+        self._cal_rec_lbl_badge.configure(
+            text=f"{rec['icone']} {t(rec['badge_key'], var=rec['variacao_fmt'])}",
+            text_color=rec_fg,
+        )
+        self._cal_rec_lbl_dica.configure(
+            text=t(rec["dica_key"], local=rec["top_local"], var=rec["variacao_fmt"])
+        )
 
         img_ico_3d = obter_icone_calendario_3d(f"mes_{m:02d}.png", 210, 210)
         if img_ico_3d is not None:
