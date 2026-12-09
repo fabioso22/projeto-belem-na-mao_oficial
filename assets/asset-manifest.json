@@ -1,0 +1,137 @@
+{
+  "resources": [
+    {
+      "file": "icons/3d/search.png",
+      "purpose": "Bússola de descoberta",
+      "scenes": [
+        "Abertura e navegação",
+        "Proposta",
+        "Funcionalidades",
+        "Explorar"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "icons/3d/route.png",
+      "purpose": "Trajeto com paradas",
+      "scenes": [
+        "Proposta",
+        "Funcionalidades",
+        "Meu Roteiro"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "icons/3d/calendar.png",
+      "purpose": "Calendário de temporadas",
+      "scenes": [
+        "Funcionalidades",
+        "Temporadas"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "icons/3d/map.png",
+      "purpose": "Cubo do Tour 3D",
+      "scenes": [
+        "Funcionalidades",
+        "Tour 3D",
+        "Arquitetura"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "icons/3d/guide.png",
+      "purpose": "Guia turístico aberto",
+      "scenes": [
+        "Funcionalidades",
+        "Ranking e guia"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "icons/3d/chart.png",
+      "purpose": "Indicadores e análise",
+      "scenes": [
+        "DataInsight",
+        "Arquitetura"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "icons/3d/globe.png",
+      "purpose": "Idiomas e navegação web",
+      "scenes": [
+        "Proposta",
+        "Arquitetura"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "images/dioramas/ver-o-peso.png",
+      "purpose": "Miniatura conceitual de arquitetura turística",
+      "scenes": [
+        "Contexto"
+      ],
+      "width": 1536,
+      "height": 1024,
+      "format": "PNG RGBA",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "orla-belem.png",
+      "purpose": "Diorama de referência visual",
+      "scenes": [
+        "Abertura",
+        "Encerramento"
+      ],
+      "width": 1254,
+      "height": 1254,
+      "format": "PNG RGBA",
+      "source": "Recurso existente"
+    },
+    {
+      "file": "images/narrativa/turista.png",
+      "purpose": "Turista em cena ilustrativa",
+      "scenes": [
+        "O problema"
+      ],
+      "width": 1536,
+      "height": 1024,
+      "format": "PNG",
+      "source": "ImageGen integrado"
+    },
+    {
+      "file": "images/narrativa/telefone.png",
+      "purpose": "Mão segurando o telefone usado como suporte para a interface HTML",
+      "scenes": [
+        "A nossa solução"
+      ],
+      "width": 1024,
+      "height": 1536,
+      "format": "PNG",
+      "source": "ImageGen integrado"
+    }
+  ]
+}

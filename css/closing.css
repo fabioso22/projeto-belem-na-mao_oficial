@@ -1,0 +1,39 @@
+.closing {position:absolute;inset:0;isolation:isolate;pointer-events:none;color:#f7f6f2}
+.closing::before,.closing-photo {position:absolute;inset:-110px calc(-1 * var(--pad)) -108px}
+.closing::before {content:"";z-index:-3;
+  background:radial-gradient(ellipse at 50% 56%,#171c27 0%,#0b1421 39%,#060b14 75%)}
+.closing-photo {overflow:hidden;z-index:-2}
+.closing-photo > div {position:absolute;inset:-14px;
+  background:url('../assets/images/encerramento/estacao-das-docas.jpg') center 54%/cover no-repeat;
+  filter:saturate(.87) brightness(.82);animation:closing-parallax 26s ease-in-out infinite alternate}
+.closing-photo::after {content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 51%,#09111bca,#09111b6b 64%,#090e19a0),
+    linear-gradient(0deg,#060c16d8,transparent 32%,transparent 76%,#090c1ac0)}
+.closing-phase {position:absolute;inset:0;text-align:center}
+.closing [hidden] {display:none}
+.closing h1,.closing p {margin:0}
+.closing h1 {font-weight:750;letter-spacing:-.058em;line-height:1.02;text-wrap:balance}
+.closing em {font-style:normal;color:#ffb360}
+.closing-opening {top:48px}
+.closing-opening h1 {font-size:47px;line-height:1.14;text-shadow:0 4px 24px #040812}
+.closing-comparison,.closing-proposal {inset:0 auto 0 60px;width:700px;display:grid;align-content:center;
+  gap:24px;text-align:left}
+.closing :is(.closing-comparison,.closing-proposal) p {color:#f4efea;font-size:39px;line-height:1.28;
+  font-weight:520;text-wrap:pretty}
+.closing :is(.closing-comparison,.closing-proposal) h1 {font-size:91px;text-wrap:nowrap}
+.closing[data-closing-phase="1"] .closing-object,.closing[data-closing-phase="2"] .closing-object {
+  left:calc(75% - 330px);top:84px;width:660px;height:484px
+}
+.closing-object {position:absolute;left:calc(50% - 340px);top:164px;width:680px;height:498px}
+.closing-object::before {content:"";position:absolute;left:10%;right:10%;top:11%;bottom:3%;
+  background:radial-gradient(ellipse at 50% 44%,#b8713620,transparent 61%),
+    radial-gradient(ellipse 36% 9% at 50% 91%,#f3a45625,transparent 90%)}
+.closing-canvas,.closing-still {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.closing-canvas:not(.has-closing-model),.closing-object:has(.has-closing-model) .closing-still {visibility:hidden}
+.closing-questions {display:grid;place-content:center;justify-items:center;gap:23px;text-shadow:0 5px 31px #020509c2}
+.closing-questions h1 {font-size:109px}
+.closing-questions p {font-size:56px;font-weight:650;color:#ffc387;letter-spacing:-.038em}
+@keyframes closing-parallax {from{transform:scale(1.018) translateX(-4px)}to{transform:scale(1.04) translateX(8px)}}
+@media (prefers-reduced-motion:reduce) {
+  .closing-photo > div {animation:none}
+}

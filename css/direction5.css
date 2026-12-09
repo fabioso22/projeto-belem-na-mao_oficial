@@ -1,0 +1,104 @@
+.journey-para-title {left:0;right:0;top:27px;text-align:center;max-width:none;font-size:58px;white-space:nowrap}
+.market-diorama {height:490px;position:relative;display:grid;grid-template-columns:54% 46%;align-items:center;margin:0 20px 35px}
+.market-brasil {display:block;width:100%;height:100%;max-height:474px;overflow:visible;filter:drop-shadow(0 15px 20px #020710)}
+.market-map-shadow {fill:#123449;stroke:#2e6576;stroke-width:1.8}
+.market-map-face {fill:#143244;stroke:#77bac7;stroke-width:.7}
+.market-map-face .market-para {fill:url(#market-amber);stroke:#ffdb9f;stroke-width:2;filter:drop-shadow(0 0 7px #ff8e48)}
+.market-anchor {fill:#fff5d6;filter:drop-shadow(0 0 6px #ffc785)}
+.market-connectors {position:absolute;inset:0;pointer-events:none;width:100%;height:100%;overflow:visible}
+.market-connectors path {fill:none;stroke:#ffae64;stroke-width:1.4;filter:drop-shadow(0 0 4px #ffad56);stroke-dasharray:780}
+.market-connectors path.revealed {animation:market-trace .65s var(--ease) both}
+@keyframes market-trace {from{stroke-dashoffset:780}to{stroke-dashoffset:0}}
+.market-indicators {display:grid;gap:17px;position:relative;padding-left:30px;padding-right:15px}
+.market-indicators .story-glass {min-height:128px;display:grid;align-content:center;padding:12px 23px;gap:4px}
+.market-indicators strong {font-size:48px;line-height:1.04;letter-spacing:-.05em;color:#ffc385}
+.market-indicators b {font-size:18px}
+.market-indicators .story-glass:last-child {border-style:dashed}
+.market-indicators .story-glass:last-child strong {color:#9cedf9}
+.story-problema .story-fragments {width:100%;height:508px;align-self:center}
+.tourist-scene {width:100%;height:100%;border-radius:26px}
+.tourist-scene::after {content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#07121c85,transparent 37% 64%,#07121c85)}
+.tourist-scene::before {content:"";position:absolute;inset:-14px;
+  background:url('../assets/images/narrativa/turista.png') center 42%/cover;filter:blur(14px);opacity:.68}
+.tourist-scene img {position:relative;display:block;width:79%;margin:auto;object-position:50% 24%;
+  mask-image:linear-gradient(90deg,transparent,#000 13% 87%,transparent)}
+.tourist-scene figcaption {z-index:1}
+.story-fragments .fragment,.story-bridge .is-bridging,.solution-tile {
+  border-radius:17px;padding:12px 19px;gap:12px;min-width:190px;
+  box-shadow:var(--glass-depth),0 0 16px #3992a22b;
+  background:linear-gradient(145deg,#243f50ee,#0b1726f5 76%,#174153e8)
+}
+.story-fragments .fragment .brand-symbol,.story-bridge .brand-symbol,.solution-tile .brand-symbol {
+  width:47px;height:47px;flex:none;padding:7px;border-radius:11px;background:#16384b;color:#9de1ef;
+}
+.brand-symbol:is(img) {object-fit:contain}
+.story-fragments img.brand-symbol,.story-bridge img.brand-symbol {filter:invert(1);background:#ddc8b4}
+.story-fragments img.brand-instagram,.story-bridge img.brand-instagram {background:#a8d9c3}
+.story-fragments img.brand-tripadvisor,.story-bridge img.brand-tripadvisor {background:#dda8bb}
+.story-fragments img.brand-googlemaps,.story-bridge img.brand-googlemaps {background:#d9b7c2}
+.story-fragments .fragment-0 {left:42px;top:45px}.story-fragments .fragment-1 {right:45px;top:52px}
+.story-fragments .fragment-2 {left:106px;top:157px}.story-fragments .fragment-3 {right:105px;top:164px}
+.story-fragments .fragment-4 {left:55px;top:267px}.story-fragments .fragment-5 {right:49px;top:276px}
+.story-fragments .fragment-6 {right:107px;top:390px}.story-fragments .fragment-7 {left:116px;top:385px}
+.story-problema .story-verdict {bottom:-7px}
+.held-phone {height:516px;width:344px}
+.held-phone .story-phone-screen {justify-content:flex-start;gap:7px;padding:11px 8px 8px;background:linear-gradient(160deg,#f7fcff,#e5f0f1)}
+.held-phone .story-phone-screen strong {font-size:20px;color:#0b2735;line-height:1.08}
+.app-top {display:flex;align-items:center;gap:5px;color:#132d40;font-size:12px;font-weight:850}
+.app-top i {width:8px;height:8px;background:#ef642f;border-radius:7px 7px 7px 0;transform:rotate(-45deg)}
+.app-find {background:white;border:1px solid #bad4dd;border-radius:8px;font-size:8px;color:#284752;padding:5px}
+.app-categories,.app-places {display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.app-categories > div,.app-places > div {min-width:0;overflow:hidden;padding:4px;border-radius:6px;background:#fffffff2;color:#173342;font-size:7.7px;font-weight:750}
+.app-categories > div {display:grid;gap:2px;justify-items:start;min-height:36px}
+.app-categories svg {width:15px;height:15px;color:#b44a22}
+.app-photo {width:100%;display:block;aspect-ratio:2.15;border-radius:3px;margin-bottom:2px}
+.story-cidade .story-city {height:502px;width:100%;position:relative;display:block;padding:0;margin-top:0}
+.story-cidade .city-stage {height:100%}
+.city-labels {position:absolute;inset:0;pointer-events:none}
+.city-callout {position:absolute;left:var(--pin-x);top:var(--pin-y);width:0;height:0}
+@media (prefers-reduced-motion:no-preference) {
+  .city-callout:not([hidden]) {animation:city-callout-in .34s var(--ease) both}
+  @keyframes city-callout-in {from{opacity:0}to{opacity:1}}
+}
+.city-callout:nth-child(1) {--pin-x:35%;--pin-y:34%;--ox:-52px;--oy:-99px}
+.city-callout:nth-child(2) {--pin-x:45%;--pin-y:48%;--ox:-116px;--oy:42px}
+.city-stage.has-city-model + .city-labels .city-callout:nth-child(2) {--oy:108px}
+.city-callout:nth-child(3) {--pin-x:56%;--pin-y:43%;--ox:17px;--oy:-99px}
+.city-callout:nth-child(4) {--pin-x:65%;--pin-y:46%;--ox:86px;--oy:23px}
+.city-callout i {position:absolute;width:1px;height:calc(abs(var(--oy)));left:0;
+  top:min(0px,var(--oy));background:linear-gradient(#ffd59b,#ff875e);box-shadow:0 0 8px #ff9659}
+.city-callout::after {content:"";position:absolute;width:calc(abs(var(--ox)));height:1px;
+  left:min(0px,var(--ox));top:var(--oy);background:#ffb6729c}
+.city-callout b {position:absolute;left:var(--ox);top:var(--oy);display:block;white-space:nowrap;
+  padding:9px 14px;border-radius:9px;background:#0d1d2bee;border:1px solid #ffd3a17c;color:#fff0db;font-size:18px;
+  box-shadow:0 9px 20px #030a16bd}
+.city-stage:not(.has-city-model) + .city-labels .city-callout :is(i),.city-stage:not(.has-city-model) + .city-labels .city-callout::after {display:none}
+.city-stage:not(.has-city-model) + .city-labels .city-callout::before {
+  content:"";position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);
+  border-radius:50%;border:2px solid #ffe0a8;background:#ff8357;box-shadow:0 0 13px #ff8357
+}
+.story-stack .tech-marks {display:grid;justify-items:center}
+.story-stack .tech-marks > .brand-symbol {width:152px;height:152px;padding:22px;border-radius:32px;
+  background:radial-gradient(at 25% 20%,#8ed4fb44,#152e3e 76%);filter:drop-shadow(0 0 12px #74ccea66) invert(.90)}
+.story-stack .tech-marks .brand-python {filter:invert(.83) sepia(.42) saturate(2.1) hue-rotate(155deg) drop-shadow(0 0 11px #4dc2e390)}
+.story-stack .story-glass {grid-template-rows:152px 112px;align-content:center;gap:25px}
+.story-stack .story-glass > div:last-child {gap:7px}
+.story-equipe-retratos {display:block;padding:0}
+.story-equipe-retratos .story-portraits {height:100%;width:100%;margin:0;gap:8px;align-items:stretch}
+.story-equipe-retratos .story-person {height:100%;border-radius:12px;align-self:stretch}
+.story-equipe-retratos .story-person > div {height:100%;background:#091222}
+.story-equipe-retratos .story-person img {inset:0;width:100%;height:226%;object-fit:cover;object-position:var(--portrait-x,50%) top}
+.story-equipe-retratos .story-person:nth-child(1) {--portrait-x:53%}
+.story-equipe-retratos .story-person:nth-child(2) {--portrait-x:44%}
+.story-equipe-retratos .story-person:nth-child(3) {--portrait-x:48%}
+.story-equipe-retratos .story-person:nth-child(4) {--portrait-x:52%}
+.portrait-intro {display:none;position:absolute;inset:0;overflow:hidden;z-index:2;place-items:center;text-align:center;
+  background:radial-gradient(ellipse at center,#162434,#040910 66%);pointer-events:none}
+.is-portrait-animated .portrait-intro {display:grid}
+.portrait-intro h1 {font-size:85px;text-shadow:0 5px 32px #65c5e364;padding:10px}
+.portrait-shutter {display:none;position:absolute;left:0;right:0;height:calc(50% + 1px);z-index:1;background:#030507;pointer-events:none}
+.portrait-shutter:first-of-type {top:0}
+.portrait-shutter:last-of-type {bottom:0}
+.is-portrait-animated .portrait-shutter {display:block}
+

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Apresentação interativa do aplicativo desktop BelémNaMão.">
+<title>BelémNaMão • Apresentação</title>
+<link rel="stylesheet" href="css/main.css">
+<link rel="stylesheet" href="css/opening.css">
+<link rel="stylesheet" href="css/design-system.css">
+<link rel="stylesheet" href="css/journey.css">
+<link rel="stylesheet" href="css/mosqueiro.css">
+<link rel="stylesheet" href="css/narrative.css">
+<link rel="stylesheet" href="css/direction5.css">
+<link rel="stylesheet" href="css/closing.css">
+<script defer src="assets/vendor/gsap.min.js"></script>
+<script defer src="assets/vendor/three.min.js"></script>
+<script defer src="assets/vendor/chart.umd.js"></script>
+<script defer src="assets/maps/geography.js"></script>
+<script defer src="js/cinematic.js"></script>
+<script defer src="js/aurora.js"></script>
+<script defer src="js/opening.js"></script>
+<script defer src="js/journey-map.js"></script>
+<script defer src="js/journey.js"></script>
+<script defer src="js/mosqueiro.js"></script>
+<script defer src="js/narrative.js"></script>
+<script defer src="js/city.js"></script>
+<script defer src="js/closing-model.js"></script>
+<script defer src="js/closing.js"></script>
+<script defer src="js/content.js"></script>
+<script defer src="js/main.js"></script>
+</head>
+<body>
+<main id="frame" aria-label="Apresentação BelémNaMão">
+  <div id="stage">
+    <div id="cinematic" aria-hidden="true"></div>
+    <header><button id="home" aria-label="Voltar à abertura"><img class="brand-icon" src="assets/icons/3d/search.png" alt=""> BelémNaMão</button><span class="chapter" id="chapter"></span><button id="overview">Visão geral</button></header>
+    <div id="screen"></div>
+    <footer>
+      <span id="count" role="status" aria-live="polite"></span>
+      <div id="progress" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <nav aria-label="Comandos da apresentação"><button id="notes" title="Notas (N)">Notas</button><button id="full" title="Tela cheia (F)">Tela cheia</button><button id="prev" aria-label="Voltar" title="Voltar (seta esquerda)">‹</button><button id="next" aria-label="Avançar" title="Avançar (seta direita ou espaço)">›</button></nav>
+    </footer>
+    <dialog id="menu"><div class="menu-head"><h2>Visão geral</h2><button id="close">Fechar</button></div><div id="sections"></div></dialog>
+    <div id="notice" role="status"></div>
+  </div>
+</main>
+</body></html>
