@@ -1,20 +1,11 @@
 'use strict';
 
 const mosqueiro = (() => {
-  const path='assets/images/mosqueiro/';
-  const layers=[
-    ['01_CENA_COMPLETA.png',0,0],
-    ['02_CEU.png',-.8,-.6],
-    ['03_AGUA.png',.6,.25],
-    ['04_AREIA.png',1.15,.75],
-    ['05_VEGETACAO_ESQUERDA.png',-1.45,.55],
-    ['06_VEGETACAO_DIREITA.png',1.65,.65],
-    ['07_PRIMEIRO_PLANO.png',-2.35,1.2]
-  ];
   const title='BelémNaMão';
   const html=`<div class="mosqueiro-opening">
-    <div class="mosqueiro-camera" aria-hidden="true">${layers.map(([file],index)=>
-      `<img src="${path}${file}" alt="" class="mosqueiro-layer ${index===1?'mosqueiro-sky':''}" width="1920" height="1080" decoding="async">`).join('')}</div>
+    <div class="mosqueiro-camera" aria-hidden="true">
+      <img src="assets/images/Avenida Presidente Vargas ao entardecer.png" alt="" class="mosqueiro-layer" width="1672" height="941" decoding="async">
+    </div>
     <div class="mosqueiro-grade" aria-hidden="true"></div>
     <div class="mosqueiro-dust" aria-hidden="true">${Array.from({length:22},(_,i)=>{
       const x=i%2===0?8+(i*17)%22:70+(i*13)%24;
@@ -22,7 +13,6 @@ const mosqueiro = (() => {
     }).join('')}</div>
     <div class="mosqueiro-copy">
       <h1 data-reflection="${title}">${title}</h1>
-      <p>Mais tempo conhecendo Belém. Menos tempo procurando lugares.</p>
       ${opening.startButton}
     </div>
     <div class="mosqueiro-curtain mosqueiro-curtain-top" aria-hidden="true"></div>
@@ -32,9 +22,8 @@ const mosqueiro = (() => {
   function mount(scene){
     const root=scene.querySelector('.mosqueiro-opening');
     const camera=root.querySelector('.mosqueiro-camera');
-    const images=[...camera.querySelectorAll('img')];
+    const image=camera.querySelector('img');
     const title=root.querySelector('h1');
-    const line=root.querySelector('p');
     const button=root.querySelector('[data-opening-start]');
     const curtains=root.querySelectorAll('.mosqueiro-curtain');
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,10 +45,6 @@ const mosqueiro = (() => {
       if(!window.gsap||motion.matches||events.signal.aborted||environment) return;
       environment=gsap.timeline({repeat:-1,yoyo:true,paused:document.hidden,defaults:{duration:15,ease:'sine.inOut'}});
       environment.to(camera,{scale:1.092},0);
-      images.forEach((image,index)=>{
-        const [,x,y]=layers[index];
-        if(x||y) environment.to(image,{x,y},0);
-      });
     }
 
     function syncMotion(){
@@ -69,18 +54,18 @@ const mosqueiro = (() => {
       environment?.kill();
       environment=undefined;
       button.inert=false;
-      if(window.gsap) gsap.set([camera,...images,title,line,button,...curtains],{clearProps:'all'});
+      if(window.gsap) gsap.set([camera,title,button,...curtains],{clearProps:'all'});
     }
 
     document.addEventListener('visibilitychange',syncVisibility,{signal:events.signal});
     motion.addEventListener('change',syncMotion,{signal:events.signal});
     if(animated) {
-      Promise.allSettled(images.map(image=>image.decode())).then(()=>{
+      image.decode().catch(()=>{}).then(()=>{
         if(events.signal.aborted) return;
         if(motion.matches) {syncMotion();return;}
         intro=gsap.timeline({paused:document.hidden,onComplete:()=>{
           root.classList.remove('has-opening-motion','is-closed');
-          gsap.set([title,line,button],{clearProps:'all'});
+          gsap.set([title,button],{clearProps:'all'});
           button.inert=false;
         }});
         intro.to(curtains[0],{yPercent:-102,duration:1.72,ease:'power3.inOut'},.12)
@@ -90,8 +75,7 @@ const mosqueiro = (() => {
             {clipPath:'inset(-10% -10% -12% 0)',opacity:1,y:0,duration:.92,ease:'power3.out'},1.16)
           .fromTo(title,{'--glint':'125%','--glint-opacity':.42},{'--glint':'-35%',duration:.91,ease:'sine.inOut'},1.69)
           .to(title,{'--glint-opacity':0,duration:.18},2.48)
-          .fromTo(line,{opacity:0,y:12},{opacity:1,y:0,duration:.69,ease:'power2.out'},1.94)
-          .fromTo(button,{autoAlpha:0,y:10},{autoAlpha:1,y:0,duration:.5,ease:'power2.out'},2.54);
+          .fromTo(button,{autoAlpha:0,y:10},{autoAlpha:1,y:0,duration:.5,ease:'power2.out'},2.22);
         ambient();
       });
     }

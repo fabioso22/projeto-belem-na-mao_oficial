@@ -3,15 +3,20 @@
 const closing=(()=>{
   const comparison='Que a moeda mais importante de um turista, quando ele vem conhecer nossa cidade, não é o dinheiro.';
   const proposal='E é com essa proposta que surge o BelémNaMão: tornar a experiência de cada pessoa a melhor possível, ajudando ela a economizar uma moeda que não tem preço...';
-  const stills=['moeda','ampulheta','camera'];
+  const tagline='Mais tempo conhecendo Belém. Menos tempo procurando lugares.';
+  const props=[
+    {file:'camera',model:2},
+    {file:'moeda',model:0},
+    {file:'ampulheta',model:1}
+  ];
   const slide={
     id:'encerramento',chapter:'Encerramento',label:'O seu tempo.',steps:3,
-    stepLabels:['A moeda','O tempo','A proposta do BelémNaMão','Perguntas?'],
+    stepLabels:['A concepção','A moeda','A proposta do BelémNaMão','Perguntas?'],
     stepNotes:[
       'Durante toda a concepção do BelémNaMão, a gente chegou a uma conclusão:',
-      comparison+' É o tempo.',
-      proposal+' O seu tempo.',
-      'Perguntas?'
+      comparison,
+      proposal,
+      tagline+' Perguntas?'
     ],
     html:`<div class="closing">
       <div class="closing-photo" aria-hidden="true" hidden><div></div></div>
@@ -24,15 +29,15 @@ const closing=(()=>{
       </section>
       <section class="closing-phase closing-comparison" hidden>
         <p>${comparison}</p>
-        <h1>É o <em>tempo.</em></h1>
       </section>
       <section class="closing-phase closing-proposal" hidden>
         <p>${proposal}</p>
-        <h1>O seu <em>tempo.</em></h1>
+        <h1>É o <em>tempo.</em></h1>
       </section>
       <section class="closing-phase closing-questions" hidden>
         <h1>Projeto BelémNaMão</h1>
-        <p>Perguntas?</p>
+        <p class="closing-tagline">${tagline}</p>
+        <p class="closing-prompt glass-start">Perguntas?</p>
       </section>
     </div>`
   };
@@ -51,17 +56,18 @@ const closing=(()=>{
       shown=index;
       root.dataset.closingPhase=index;
       phases.forEach((phase,i)=>{phase.hidden=i!==index;});
-      photo.hidden=index<stills.length;
-      object.hidden=!photo.hidden;
-      if(object.hidden){model?.show(-1);return;}
-      still.src='assets/images/encerramento/'+stills[index]+'.webp';
+      const prop=props[index];
+      photo.hidden=Boolean(prop);
+      object.hidden=!prop;
+      if(!prop){model?.show(-1);return;}
+      still.src='assets/images/encerramento/'+prop.file+'.webp';
       model??=closingModel.mount(object.querySelector('canvas'));
-      model.show(index);
+      model.show(prop.model);
     }
 
     function pieces(index){
       const phase=phases[index];
-      return [phase,index<stills.length?object:photo];
+      return [phase,props[index]?object:photo];
     }
 
     function reset(){
@@ -80,25 +86,29 @@ const closing=(()=>{
       const at=previous<0?0:.36;
       timeline=gsap.timeline({defaults:{ease:'power2.inOut'}});
       if(previous>=0){
-        if(previous===0)model?.slowCoin();
+        if(props[previous]?.file==='moeda')model?.slowCoin();
         timeline.to(pieces(previous),{opacity:0,y:previous===1?-12:0,duration:at},0);
       }
+      const visual=props[index]?object:photo;
+      const copy=[...phases[index].querySelectorAll('h1,p')];
       timeline.call(()=>{
         if(previous>=0)gsap.set(pieces(previous),{clearProps:'opacity,transform'});
         commit(index);
-        gsap.set(phases[index].querySelectorAll('h1,p'),{opacity:0});
-        gsap.set(index<stills.length?object:photo,{opacity:0});
+        gsap.set(copy,{opacity:0});
+        gsap.set(visual,{opacity:0});
       },[],at);
-      const visual=index<stills.length?object:photo;
-      timeline.to(visual,{opacity:1,duration:visual===object?.55:.8,clearProps:'opacity'},at);
-      const heading=phases[index].querySelector('h1');
-      const lead=phases[index].querySelector('p');
-      const reveal=(node,offset,duration=.65)=>timeline.fromTo(node,
-        {opacity:0,y:14,clipPath:'inset(-15% 100% -18% 0)'},
-        {...forwardProps,duration,clearProps:'opacity,transform,clipPath',immediateRender:false,ease:'power3.out'},
-        at+offset);
-      if(lead)reveal(lead,index===stills.length?.23:0,.55);
-      reveal(heading,index===1||index===2?.28:0);
+      timeline.to(visual,{opacity:1,duration:props[index] ? .55 : .8,clearProps:'opacity'},at);
+      copy.forEach((node,i)=>{
+        if(node.classList.contains('closing-prompt')){
+          timeline.fromTo(node,{autoAlpha:0,y:10},
+            {autoAlpha:1,y:0,duration:.5,clearProps:'opacity,visibility,transform',immediateRender:false,ease:'power2.out'},
+            at+i*.15);
+          return;
+        }
+        timeline.fromTo(node,{opacity:0,y:14,clipPath:'inset(-15% 100% -18% 0)'},
+          {...forwardProps,duration:.6,clearProps:'opacity,transform,clipPath',immediateRender:false,ease:'power3.out'},
+          at+i*.15);
+      });
     }
     motion.addEventListener('change',()=>{
       if(active&&motion.matches&&target>=0){reset();commit(target);}

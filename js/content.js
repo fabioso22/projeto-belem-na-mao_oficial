@@ -58,7 +58,7 @@ function gallery(id) {
 const copy = (title, description = '') => `<div class="copy"><h1>${title}</h1>${description ? '<p>' + description + '</p>' : ''}</div>`;
 
 const slides = [
-  {id:'abertura2',chapter:'Mosqueiro',label:'Abertura 2.0',note:'Aguarde a entrada do título, da frase e do botão. Clique em Começar apresentação quando estiver pronto.',html:mosqueiro.html},
+  {id:'abertura2',chapter:'Presidente Vargas',label:'Abertura 2.0',note:'Aguarde a entrada do título e do botão. Clique em Começar apresentação quando estiver pronto.',html:mosqueiro.html},
   {id:'viagem',chapter:'Turismo no Pará',label:'Da Terra ao Pará',steps:journey.labels.length-1,html:journey.html},
   narrative.context, narrative.idea, narrative.problem, narrative.solution, narrative.city,
   {id:'funcionalidades', background:'docas', chapter:'Experiência', label:'Explore as funcionalidades', note:'Abra qualquer cartão para demonstrar a funcionalidade. A seta esquerda na primeira etapa do detalhe retorna à grade. Use a navegação para seguir pela sequência.',
